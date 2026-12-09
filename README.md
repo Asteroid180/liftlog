@@ -18,6 +18,13 @@ https://github.com/Asteroid180/liftlog/releases/latest/download/LiftLog.apk
 
 Open the APK on your phone. The first time, Android asks you to allow installs from Chrome. New builds install over the old one and keep your data, because test builds are signed with a fixed test key (`android/app/liftlog-test.keystore`). That key isn't secret and is only for sideloading. **It is not the Play Store key.**
 
+## Web version (iPhone, or any browser)
+
+Every push to `main` also publishes the web version to GitHub Pages:
+https://asteroid180.github.io/liftlog/
+
+On an iPhone, open it in Safari, tap Share, then **Add to Home Screen**. It opens full-screen like an app. Data is stored on that device only.
+
 ## Development
 
 ```bash
