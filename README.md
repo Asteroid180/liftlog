@@ -11,10 +11,12 @@ A no-nonsense gym tracker for Android. No ads, no accounts, no fluff.
 
 ## Getting the app onto your phone
 
-Every push to `main` builds the app on GitHub Actions.
+Every push to `main` builds the app on GitHub Actions and publishes it as a release.
 
-1. Open the **Actions** tab, click the latest *Build Android* run, and download the **LiftLog-debug-apk** artifact (a zip containing `app-debug.apk`).
-2. Open the APK on your phone. Android will ask you to allow installs from that source the first time.
+**Direct download (always the newest build):**
+https://github.com/Asteroid180/liftlog/releases/latest/download/LiftLog.apk
+
+Open the APK on your phone. The first time, Android asks you to allow installs from Chrome. New builds install over the old one and keep your data, because test builds are signed with a fixed test key (`android/app/liftlog-test.keystore`). That key isn't secret and is only for sideloading. **It is not the Play Store key.**
 
 ## Development
 

@@ -16,7 +16,20 @@ android {
             ignoreAssetsPattern = '!.svn:!.git:!.ds_store:!*.scc:.*:!CVS:!thumbs.db:!picasa.ini:!*~'
         }
     }
+    // Fixed key for sideloaded test builds, so each new APK installs over the last one.
+    // NOT the Play Store key — that one stays secret (see README).
+    signingConfigs {
+        test {
+            storeFile file('liftlog-test.keystore')
+            storePassword 'liftlog-test'
+            keyAlias 'liftlog'
+            keyPassword 'liftlog-test'
+        }
+    }
     buildTypes {
+        debug {
+            signingConfig signingConfigs.test
+        }
         release {
             minifyEnabled false
             proguardFiles getDefaultProguardFile('proguard-android.txt'), 'proguard-rules.pro'
