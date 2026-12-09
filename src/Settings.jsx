@@ -3,7 +3,7 @@ import { toCSV, uid, validateBackup } from './logic.js'
 import { canShareFiles, shareTextFile } from './platform.js'
 import { ask, notify, promptText, showText } from './dialog.jsx'
 
-export default function Settings({ state, setState, showToast }) {
+export default function Settings({ state, setState, showToast, onEditTemplate }) {
   const fileRef = useRef()
   const used = new Set(state.workouts.flatMap((w) => w.items.map((it) => it.exId)))
   const exName = (id) => state.exercises.find((e) => e.id === id)?.name ?? '?'
@@ -33,13 +33,6 @@ export default function Settings({ state, setState, showToast }) {
     }
   }
 
-  const renameTemplate = async (t) => {
-    const name = await promptText('Rename template', t.name)
-    if (name?.trim()) setState((s) => ({ ...s, templates: s.templates.map((x) => (x.id === t.id ? { ...x, name: name.trim() } : x)) }))
-  }
-  const deleteTemplate = async (t) => {
-    if (await ask('Your logged workouts aren’t affected.', { title: `Delete “${t.name}”?`, ok: 'Delete', danger: true })) setState((s) => ({ ...s, templates: s.templates.filter((x) => x.id !== t.id) }))
-  }
   const addExercise = async () => {
     const name = await promptText('New exercise', '', { ok: 'Add', placeholder: 'e.g. Cable Fly' })
     if (!name?.trim()) return
@@ -55,7 +48,7 @@ export default function Settings({ state, setState, showToast }) {
     setState((s) => ({
       ...s,
       exercises: s.exercises.filter((x) => x.id !== e.id),
-      templates: s.templates.map((t) => ({ ...t, exIds: t.exIds.filter((id) => id !== e.id) })),
+      templates: s.templates.map((t) => ({ ...t, items: t.items.filter((it) => it.exId !== e.id) })),
     }))
   }
 
@@ -64,14 +57,13 @@ export default function Settings({ state, setState, showToast }) {
       <div className="topbar"><h1>Settings</h1></div>
 
       <section className="panel">
-        <h3>Templates</h3>
-        {state.templates.length === 0 && <p className="muted small">Make one from any workout: tap ⋯ on its sheet → Save as template.</p>}
+        <div className="panel-head"><h3>Workout templates</h3><button className="btn sm" onClick={() => onEditTemplate(null)}>+ New</button></div>
+        {state.templates.length === 0 && <p className="muted small">Create days like “Push Day” to start them in one tap from the Log screen. You can also save any workout as a template from its ⋯ menu.</p>}
         {state.templates.map((t) => (
           <div key={t.id} className="list-row">
-            <div><div>{t.name}</div><div className="muted small">{t.exIds.map(exName).join(', ') || 'No exercises'}</div></div>
+            <div><div>{t.name}</div><div className="muted small">{t.items.map((it) => exName(it.exId)).join(', ') || 'No exercises'}</div></div>
             <div className="row-actions">
-              <button className="btn sm" onClick={() => renameTemplate(t)}>Rename</button>
-              <button className="btn sm danger" onClick={() => deleteTemplate(t)}>Delete</button>
+              <button className="btn sm" onClick={() => onEditTemplate(t)}>Edit</button>
             </div>
           </div>
         ))}

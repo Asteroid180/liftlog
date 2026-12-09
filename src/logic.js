@@ -160,6 +160,19 @@ export function toCSV(state) {
   return rows.map((r) => r.join(',')).join('\n')
 }
 
+/**
+ * Templates are { id, name, items: [{ exId, sets }] }. Older ones stored just
+ * exIds; convert those (sets: null = use last session's count, or 3).
+ */
+export function normalizeState(st) {
+  return {
+    ...st,
+    templates: (st.templates || []).map((t) => (t.items ? t : {
+      id: t.id, name: t.name, items: (t.exIds || []).map((exId) => ({ exId, sets: null })),
+    })),
+  }
+}
+
 /** Basic shape check for imported backups. Throws on bad input. */
 export function validateBackup(obj) {
   if (!obj || typeof obj !== 'object') throw new Error('Not a LiftLog backup')
@@ -167,7 +180,7 @@ export function validateBackup(obj) {
     if (!Array.isArray(obj[k])) throw new Error(`Backup is missing "${k}"`)
   for (const w of obj.workouts)
     if (!w.id || !w.date || !Array.isArray(w.items)) throw new Error('Backup has a malformed workout')
-  return { v: 1, exercises: obj.exercises, workouts: obj.workouts, templates: obj.templates }
+  return normalizeState({ v: 1, exercises: obj.exercises, workouts: obj.workouts, templates: obj.templates })
 }
 
 export function fmtDate(iso) {

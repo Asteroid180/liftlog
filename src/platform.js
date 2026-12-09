@@ -4,14 +4,14 @@ import { Filesystem, Directory, Encoding } from '@capacitor/filesystem'
 import { Share } from '@capacitor/share'
 import { Haptics, ImpactStyle } from '@capacitor/haptics'
 import { App as CapApp } from '@capacitor/app'
-import { emptyState } from './logic.js'
+import { emptyState, normalizeState } from './logic.js'
 
 const KEY = 'liftlog.state.v1'
 
 export function loadState() {
   try {
     const raw = localStorage.getItem(KEY)
-    if (raw) return JSON.parse(raw)
+    if (raw) return normalizeState(JSON.parse(raw))
   } catch { /* fall through */ }
   return emptyState()
 }

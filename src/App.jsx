@@ -3,9 +3,11 @@ import Sheet from './Sheet.jsx'
 import Progress, { ExerciseDetail } from './Progress.jsx'
 import Settings from './Settings.jsx'
 import Calendar from './Calendar.jsx'
+import Picker from './Picker.jsx'
+import TemplateEditor from './TemplateEditor.jsx'
 import { byDateDesc, cleanWorkout, lastSessionSets, nowISO, uid } from './logic.js'
 import { loadState, onBack, saveState, tap } from './platform.js'
-import { DialogHost, ask, closeDialog, promptText } from './dialog.jsx'
+import { DialogHost, ask, closeDialog } from './dialog.jsx'
 
 export default function App() {
   const [state, setState] = useState(loadState)
@@ -44,9 +46,9 @@ export default function App() {
   const updateWorkout = (id) => (fn) =>
     setState((s) => ({ ...s, workouts: s.workouts.map((w) => (w.id === id ? fn(w) : w)) }))
 
-  const newItem = (exId, workoutsList) => {
+  const newItem = (exId, workoutsList, count) => {
     const last = lastSessionSets(workoutsList, exId)
-    const n = last ? last.sets.length : 3
+    const n = count ?? (last ? last.sets.length : 3)
     return { id: uid(), exId, sets: Array.from({ length: n }, () => ({ id: uid(), kg: '', reps: '' })) }
   }
 
@@ -54,8 +56,8 @@ export default function App() {
     setState((s) => {
       const w = {
         id: uid(), date: nowISO(), title: template?.name ?? '', finished: false,
-        items: (template?.exIds ?? []).filter((id) => s.exercises.some((e) => e.id === id))
-          .map((exId) => newItem(exId, s.workouts)),
+        items: (template?.items ?? []).filter((it) => s.exercises.some((e) => e.id === it.exId))
+          .map((it) => newItem(it.exId, s.workouts, it.sets ?? undefined)),
       }
       return { ...s, workouts: [...s.workouts, w] }
     })
@@ -90,14 +92,29 @@ export default function App() {
     setModal(null)
   }
 
-  const saveAsTemplate = async (w) => {
+  // Opens the template editor pre-filled from a workout
+  const saveAsTemplate = (w) => {
+    setModal({
+      type: 'tplEdit',
+      template: { name: w.title || '', items: w.items.map((it) => ({ exId: it.exId, sets: Math.max(1, it.sets.length) })) },
+    })
+  }
+
+  const saveTemplate = (t) => {
+    setState((s) => ({
+      ...s,
+      templates: s.templates.some((x) => x.id === t.id)
+        ? s.templates.map((x) => (x.id === t.id ? t : x))
+        : [...s.templates, t],
+    }))
     setModal(null)
-    const name = await promptText('Template name', w.title || 'My workout')
-    if (!name) return
-    const exIds = [...new Set(w.items.map((it) => it.exId))]
-    setState((s) => ({ ...s, templates: [...s.templates, { id: uid(), name: name.trim(), exIds }] }))
+    showToast(`Saved “${t.name}”`)
+  }
+
+  const deleteTemplate = async (t) => {
     setModal(null)
-    showToast(`Saved template “${name.trim()}”`)
+    if (await ask('Your logged workouts aren’t affected.', { title: `Delete “${t.name}”?`, ok: 'Delete', danger: true }))
+      setState((s) => ({ ...s, templates: s.templates.filter((x) => x.id !== t.id) }))
   }
 
   const addExerciseTo = (workoutId, exId) => {
@@ -156,12 +173,20 @@ export default function App() {
           <>
             <div className="topbar">
               <h1>LiftLog</h1>
-              {!active && (
-                <button className="btn primary" onClick={() => (state.templates.length ? setModal({ type: 'start' }) : startWorkout())}>
-                  + New workout
-                </button>
-              )}
             </div>
+
+            {!active && (
+              <div className="start">
+                <div className="start-label">Start a workout</div>
+                <div className="start-row">
+                  <button className="chip primary" onClick={() => startWorkout()}>+ Blank</button>
+                  {state.templates.map((t) => (
+                    <button key={t.id} className="chip" onClick={() => startWorkout(t)}>{t.name}</button>
+                  ))}
+                  <button className="chip ghost" onClick={() => setModal({ type: 'tplEdit', template: null })}>+ Template</button>
+                </div>
+              </div>
+            )}
 
             {active && (
               <Sheet
@@ -194,7 +219,8 @@ export default function App() {
         )}
 
         {tab === 'settings' && (
-          <Settings state={state} setState={setState} showToast={showToast} />
+          <Settings state={state} setState={setState} showToast={showToast}
+            onEditTemplate={(t) => setModal({ type: 'tplEdit', template: t })} />
         )}
       </main>
 
@@ -212,17 +238,11 @@ export default function App() {
       {modal && (
         <div className="backdrop" onClick={() => setModal(null)}>
           <div className={'modal' + (modal.type === 'exDetail' ? ' tall' : '')} onClick={(e) => e.stopPropagation()}>
-            {modal.type === 'start' && (
-              <>
-                <h2>Start workout</h2>
-                <button className="row-btn" onClick={() => startWorkout()}>Empty workout</button>
-                {state.templates.map((t) => (
-                  <button key={t.id} className="row-btn" onClick={() => startWorkout(t)}>
-                    {t.name}
-                    <span className="muted small">{t.exIds.map(exName).join(', ')}</span>
-                  </button>
-                ))}
-              </>
+            {modal.type === 'tplEdit' && (
+              <TemplateEditor
+                template={modal.template} exercises={state.exercises} recentOrder={recentOrder} exName={exName}
+                onCreateExercise={createExercise} onSave={saveTemplate} onDelete={deleteTemplate}
+              />
             )}
 
             {modal.type === 'picker' && (
@@ -294,28 +314,5 @@ export default function App() {
         </div>
       )}
     </div>
-  )
-}
-
-function Picker({ exercises, recentOrder, onPick, onCreate }) {
-  const [q, setQ] = useState('')
-  const query = q.trim().toLowerCase()
-  const list = exercises
-    .filter((e) => e.name.toLowerCase().includes(query))
-    .sort((a, b) => (recentOrder[a.id] ?? 1e9) - (recentOrder[b.id] ?? 1e9) || a.name.localeCompare(b.name))
-  const exact = exercises.some((e) => e.name.toLowerCase() === query)
-  return (
-    <>
-      <h2>Add exercise</h2>
-      <input className="search" autoFocus placeholder="Search or create…" value={q} onChange={(e) => setQ(e.target.value)} />
-      <div className="picker-list">
-        {query && !exact && (
-          <button className="row-btn accent" onClick={() => onCreate(q)}>+ Create “{q.trim()}”</button>
-        )}
-        {list.map((e) => (
-          <button key={e.id} className="row-btn" onClick={() => onPick(e.id)}>{e.name}</button>
-        ))}
-      </div>
-    </>
   )
 }
