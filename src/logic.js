@@ -16,7 +16,8 @@ export function emptyState() {
     exercises: SEED_EXERCISES.map((name) => ({ id: uid(), name })),
     workouts: [],
     templates: [],
-    logs: [{ id: 'log1', name: 'My log' }],
+    logs: [{ id: 'log1', name: 'My Log' }],
+    settings: { shareHistory: true },
     currentLogId: 'log1',
   }
 }
@@ -175,13 +176,14 @@ export function toCSV(state) {
  */
 export function normalizeState(st) {
   // Logs: named collections of workouts. Data from before logs existed goes into one log.
-  const logs = Array.isArray(st.logs) && st.logs.length ? st.logs : [{ id: 'log1', name: 'My log' }]
+  const logs = Array.isArray(st.logs) && st.logs.length ? st.logs : [{ id: 'log1', name: 'My Log' }]
   const ids = new Set(logs.map((l) => l.id))
   const currentLogId = ids.has(st.currentLogId) ? st.currentLogId : logs[0].id
   return {
     ...st,
     logs,
     currentLogId,
+    settings: { shareHistory: true, ...(st.settings || {}) },
     workouts: (st.workouts || []).map((w) => (ids.has(w.logId) ? w : { ...w, logId: currentLogId })),
     templates: (st.templates || []).map((t) => (t.items ? t : {
       id: t.id, name: t.name, items: (t.exIds || []).map((exId) => ({ exId, sets: null })),
@@ -204,7 +206,7 @@ export function validateBackup(obj) {
     if (!Array.isArray(obj[k])) throw new Error(`Backup is missing "${k}"`)
   for (const w of obj.workouts)
     if (!w.id || !w.date || !Array.isArray(w.items)) throw new Error('Backup has a malformed workout')
-  return normalizeState({ v: 1, exercises: obj.exercises, workouts: obj.workouts, templates: obj.templates, logs: obj.logs, currentLogId: obj.currentLogId })
+  return normalizeState({ v: 1, exercises: obj.exercises, workouts: obj.workouts, templates: obj.templates, logs: obj.logs, currentLogId: obj.currentLogId, settings: obj.settings })
 }
 
 export function fmtDate(iso) {
@@ -246,8 +248,12 @@ const SAMPLE_PLAN = {
   ],
 }
 
-/** 20 sessions of Push/Pull/Legs ending yesterday, plus matching saved workouts. */
-export function sampleState(now = new Date(), sessions = 20) {
+/**
+ * Sample data: ~3 months of Push/Pull/Legs ending yesterday, split into one Log
+ * per calendar month (e.g. "October 26", "November 26", "December 26"),
+ * plus matching saved workouts.
+ */
+export function sampleState(now = new Date()) {
   let seed = 7
   const rand = () => ((seed = (seed * 16807) % 2147483647) - 1) / 2147483646
   const base = emptyState()
@@ -256,10 +262,12 @@ export function sampleState(now = new Date(), sessions = 20) {
   const title = { Push: 'Push Day', Pull: 'Pull Day', Legs: 'Leg Day' }
   const round = (kg, step) => Math.round(kg / step) * step
 
-  // Session dates: work backwards from yesterday with 1–3 day gaps
+  // Session dates: work backwards from yesterday with 1–3 day gaps,
+  // back to the 1st of the month two months before yesterday's month
   const dates = []
   const d = new Date(now.getFullYear(), now.getMonth(), now.getDate() - 1, 18, 0, 0)
-  for (let i = 0; i < sessions; i++) {
+  const start = new Date(d.getFullYear(), d.getMonth() - 2, 1)
+  while (d >= start) {
     dates.unshift(new Date(d))
     d.setDate(d.getDate() - (rand() < 0.5 ? 1 : rand() < 0.7 ? 2 : 3))
     d.setHours(17 + Math.floor(rand() * 3), Math.floor(rand() * 60))
@@ -294,6 +302,18 @@ export function sampleState(now = new Date(), sessions = 20) {
     items: SAMPLE_PLAN[day].map(([name, sets]) => ({ exId: idOf[name], sets })),
   }))
 
-  const logId = 'sample'
-  return { ...base, logs: [{ id: logId, name: 'Sample PPL' }], currentLogId: logId, workouts: workouts.map((w) => ({ ...w, logId })), templates }
+  // One Log per month
+  const logs = []
+  const logOf = {}
+  for (const w of workouts) {
+    const dt = new Date(w.date)
+    const key = `${dt.getFullYear()}-${dt.getMonth()}`
+    if (!logOf[key]) {
+      const name = dt.toLocaleDateString('en-GB', { month: 'long' }) + ' ' + String(dt.getFullYear()).slice(2)
+      logOf[key] = { id: uid(), name }
+      logs.push(logOf[key])
+    }
+    w.logId = logOf[key].id
+  }
+  return { ...base, logs, currentLogId: logs[logs.length - 1].id, workouts, templates }
 }

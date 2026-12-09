@@ -2,6 +2,7 @@ import { useEffect, useMemo, useRef, useState } from 'react'
 import Sheet from './Sheet.jsx'
 import Progress, { ExerciseDetail } from './Progress.jsx'
 import Settings from './Settings.jsx'
+import Exercises from './Exercises.jsx'
 import Calendar from './Calendar.jsx'
 import Picker from './Picker.jsx'
 import TemplateEditor from './TemplateEditor.jsx'
@@ -47,6 +48,9 @@ export default function App() {
   const active = workouts.find((w) => !w.finished)
   const activeElsewhere = active && active.logId !== currentLog.id ? active : null
   const past = workouts.filter((w) => w.finished && w.logId === currentLog.id)
+  const shareHistory = state.settings?.shareHistory !== false
+  // Workouts that count as "history" for a given Log (Prev column, PRs, default set counts)
+  const historyFor = (logId, all = state.workouts) => (shareHistory ? all : all.filter((w) => w.logId === logId))
   const scopedState = progScope === 'log'
     ? { ...state, workouts: state.workouts.filter((w) => w.logId === currentLog.id) }
     : state
@@ -66,7 +70,7 @@ export default function App() {
       const w = {
         id: uid(), date: nowISO(), title: template?.name ?? '', finished: false, logId: s.currentLogId,
         items: (template?.items ?? []).filter((it) => s.exercises.some((e) => e.id === it.exId))
-          .map((it) => newItem(it.exId, s.workouts, it.sets ?? undefined)),
+          .map((it) => newItem(it.exId, historyFor(s.currentLogId, s.workouts), it.sets ?? undefined)),
       }
       return { ...s, workouts: [...s.workouts, w] }
     })
@@ -127,7 +131,8 @@ export default function App() {
   }
 
   const addExerciseTo = (workoutId, exId) => {
-    updateWorkout(workoutId)((w) => ({ ...w, items: [...w.items, newItem(exId, state.workouts.filter((x) => x.id !== workoutId))] }))
+    const logId = state.workouts.find((x) => x.id === workoutId)?.logId
+    updateWorkout(workoutId)((w) => ({ ...w, items: [...w.items, newItem(exId, historyFor(logId).filter((x) => x.id !== workoutId))] }))
     setModal(null)
   }
 
@@ -169,7 +174,7 @@ export default function App() {
 
   const newLog = async () => {
     setModal(null)
-    const name = await promptText('New log', '', { ok: 'Create', placeholder: 'e.g. Winter bulk 2026' })
+    const name = await promptText('New Log', '', { ok: 'Create', placeholder: 'e.g. Winter bulk 2026' })
     if (!name?.trim()) return
     const id = uid()
     setState((s) => ({ ...s, logs: [...s.logs, { id, name: name.trim() }], currentLogId: id }))
@@ -179,16 +184,16 @@ export default function App() {
 
   const renameLog = async (log) => {
     setModal(null)
-    const name = await promptText('Rename log', log.name)
+    const name = await promptText('Rename Log', log.name)
     if (name?.trim()) setState((s) => ({ ...s, logs: s.logs.map((l) => (l.id === log.id ? { ...l, name: name.trim() } : l)) }))
   }
 
   const deleteLog = async (log) => {
     setModal(null)
-    if (state.logs.length === 1) return ask('You need at least one log. Create another log first, or rename this one.', { title: 'Can’t delete your only log' })
+    if (state.logs.length === 1) return ask('You need at least one Log. Create another Log first, or rename this one.', { title: 'Can’t delete your only Log' })
     const n = state.workouts.filter((w) => w.logId === log.id).length
     const ok = await ask(
-      n ? `This permanently deletes the log and the ${n} workout${n === 1 ? '' : 's'} in it. To keep them, move them to another log first (⋯ on each workout), or export a backup.` : 'This log has no workouts.',
+      n ? `This permanently deletes the Log and the ${n} workout${n === 1 ? '' : 's'} in it. To keep them, move them to another Log first (⋯ on each workout), or export a backup.` : 'This Log has no workouts.',
       { title: `Delete “${log.name}”?`, ok: 'Delete', danger: true })
     if (!ok) return
     setState((s) => {
@@ -283,7 +288,7 @@ export default function App() {
             {active && !activeElsewhere && (
               <Sheet
                 key={active.id}
-                workout={active} workouts={state.workouts} exName={exName}
+                workout={active} workouts={historyFor(active.logId)} exName={exName}
                 editable isActive update={updateWorkout(active.id)} actions={sheetActions(active, true)}
               />
             )}
@@ -291,7 +296,9 @@ export default function App() {
             {past.length === 0 && !active && state.workouts.some((w) => w.finished) && (
               <div className="empty">
                 <p>“{currentLog.name}” is empty.</p>
-                <p className="muted">Start a workout above. Your history from other logs still feeds the Prev column, PRs and Progress charts.</p>
+                <p className="muted">{shareHistory
+                  ? 'Start a workout above. Your history from other Logs still feeds the Prev column and PRs.'
+                  : 'Start a workout above. This Log starts fresh: the Prev column and PRs only use workouts in this Log (change this in Settings).'}</p>
               </div>
             )}
 
@@ -308,7 +315,7 @@ export default function App() {
             {past.map((w) => (
               <Sheet
                 key={w.id}
-                workout={w} workouts={state.workouts} exName={exName}
+                workout={w} workouts={historyFor(w.logId)} exName={exName}
                 editable={editingId === w.id} isActive={false}
                 update={updateWorkout(w.id)} actions={sheetActions(w, false)}
               />
@@ -324,6 +331,10 @@ export default function App() {
           />
         )}
 
+        {tab === 'exercises' && (
+          <Exercises state={state} setState={setState} onOpen={(exId) => setModal({ type: 'exDetail', exId })} />
+        )}
+
         {tab === 'settings' && (
           <Settings state={state} setState={setState} showToast={showToast}
             onEditTemplate={(t) => setModal({ type: 'tplEdit', template: t })} />
@@ -331,7 +342,7 @@ export default function App() {
       </main>
 
       <nav className="tabs">
-        {[['log', 'Log', '▤'], ['progress', 'Progress', '↗'], ['settings', 'Settings', '⚙']].map(([id, label, icon]) => (
+        {[['log', 'Log', '▤'], ['progress', 'Progress', '↗'], ['exercises', 'Exercises', '☰'], ['settings', 'Settings', '⚙']].map(([id, label, icon]) => (
           <button key={id} className={tab === id ? 'on' : ''} onClick={() => { setTab(id); setModal(null); setSavedOpen(false) }}>
             <span className="tab-icon">{icon}</span>{label}
           </button>
@@ -346,7 +357,7 @@ export default function App() {
           <div className={'modal' + (modal.type === 'exDetail' ? ' tall' : '')} onClick={(e) => e.stopPropagation()}>
             {modal.type === 'logs' && (
               <>
-                <h2>Your logs</h2>
+                <h2>Your Logs</h2>
                 {state.logs.map((l) => {
                   const sum = logSummary(state.workouts, l.id)
                   return (
@@ -362,13 +373,13 @@ export default function App() {
                     </div>
                   )
                 })}
-                <button className="btn ghost wide" onClick={newLog}>+ New log</button>
+                <button className="btn ghost wide" onClick={newLog}>+ New Log</button>
               </>
             )}
 
             {modal.type === 'moveLog' && (
               <>
-                <h2>Move to log</h2>
+                <h2>Move to Log</h2>
                 {state.logs.filter((l) => l.id !== state.workouts.find((w) => w.id === modal.workoutId)?.logId).map((l) => (
                   <button key={l.id} className="row-btn" onClick={() => moveWorkout(modal.workoutId, l.id)}>{l.name}</button>
                 ))}
@@ -402,7 +413,7 @@ export default function App() {
                   <button className="row-btn" disabled={!it.sets.length} onClick={() => act('removeSet')}>Remove last set</button>
                   <button className="row-btn" onClick={() => act('up')}>Move up</button>
                   <button className="row-btn" onClick={() => act('down')}>Move down</button>
-                  <button className="row-btn" onClick={() => setModal({ type: 'exDetail', exId: it.exId })}>View history</button>
+                  <button className="row-btn" onClick={() => setModal({ type: 'exDetail', exId: it.exId, logId: w.logId })}>View history</button>
                   <button className="row-btn danger" onClick={() => act('remove')}>Remove exercise</button>
                 </>
               )
@@ -419,7 +430,7 @@ export default function App() {
                   )}
                   <button className="row-btn" disabled={!w.items.length} onClick={() => saveAsTemplate(w)}>Save as a saved workout</button>
                   {state.logs.length > 1 && (
-                    <button className="row-btn" onClick={() => setModal({ type: 'moveLog', workoutId: w.id })}>Move to another log</button>
+                    <button className="row-btn" onClick={() => setModal({ type: 'moveLog', workoutId: w.id })}>Move to another Log</button>
                   )}
                   <button className="row-btn danger" onClick={() => deleteWorkout(w.id)}>
                     {modal.isActive ? 'Discard workout' : 'Delete workout'}
@@ -448,7 +459,7 @@ export default function App() {
             })()}
 
             {modal.type === 'exDetail' && (
-              <ExerciseDetail state={modal.scoped ? scopedState : state} exId={modal.exId} name={exName(modal.exId)} />
+              <ExerciseDetail state={modal.scoped ? scopedState : modal.logId ? { ...state, workouts: historyFor(modal.logId) } : state} exId={modal.exId} name={exName(modal.exId)} />
             )}
           </div>
         </div>

@@ -1,11 +1,11 @@
 import { useRef } from 'react'
-import { emptyState, sampleState, toCSV, uid, validateBackup } from './logic.js'
+import { emptyState, sampleState, toCSV, validateBackup } from './logic.js'
 import { canShareFiles, shareTextFile } from './platform.js'
-import { ask, notify, promptText, showText } from './dialog.jsx'
+import { ask, notify, showText } from './dialog.jsx'
 
 export default function Settings({ state, setState, showToast, onEditTemplate }) {
   const fileRef = useRef()
-  const used = new Set(state.workouts.flatMap((w) => w.items.map((it) => it.exId)))
+  const share = state.settings?.shareHistory !== false
   const exName = (id) => state.exercises.find((e) => e.id === id)?.name ?? '?'
   const stamp = () => new Date().toISOString().slice(0, 10)
 
@@ -35,38 +35,35 @@ export default function Settings({ state, setState, showToast, onEditTemplate })
 
   const loadSample = async () => {
     const has = state.workouts.length || state.templates.length
-    if (has && !(await ask('This replaces everything currently in the app with 20 sample Push/Pull/Leg workouts and 3 saved workouts. Export a backup first if you want to keep your data.', { title: 'Load sample data?', ok: 'Replace', danger: true }))) return
+    if (has && !(await ask('This replaces everything currently in the app with 3 months of sample Push/Pull/Leg workouts (one Log per month) and 3 saved workouts. Export a backup first if you want to keep your data.', { title: 'Load sample data?', ok: 'Replace', danger: true }))) return
     setState(sampleState())
     showToast('Sample data loaded')
   }
   const clearAll = async () => {
-    if (!(await ask('Deletes every workout, saved workout and custom exercise.', { title: 'Erase all data?', ok: 'Erase', danger: true }))) return
+    if (!(await ask('Deletes every Log, workout, saved workout and custom exercise.', { title: 'Erase all data?', ok: 'Erase', danger: true }))) return
     setState(emptyState())
     showToast('All data erased')
-  }
-
-  const addExercise = async () => {
-    const name = await promptText('New exercise', '', { ok: 'Add', placeholder: 'e.g. Cable Fly' })
-    if (!name?.trim()) return
-    if (state.exercises.some((e) => e.name.toLowerCase() === name.trim().toLowerCase())) return notify('That exercise already exists.')
-    setState((s) => ({ ...s, exercises: [...s.exercises, { id: uid(), name: name.trim() }] }))
-  }
-  const renameExercise = async (e) => {
-    const name = await promptText('Rename exercise', e.name)
-    if (name?.trim()) setState((s) => ({ ...s, exercises: s.exercises.map((x) => (x.id === e.id ? { ...x, name: name.trim() } : x)) }))
-  }
-  const deleteExercise = async (e) => {
-    if (!(await ask('It will also be removed from any templates.', { title: `Delete “${e.name}”?`, ok: 'Delete', danger: true }))) return
-    setState((s) => ({
-      ...s,
-      exercises: s.exercises.filter((x) => x.id !== e.id),
-      templates: s.templates.map((t) => ({ ...t, items: t.items.filter((it) => it.exId !== e.id) })),
-    }))
   }
 
   return (
     <>
       <div className="topbar"><h1>Settings</h1></div>
+
+      <section className="panel">
+        <h3>Logs</h3>
+        <label className="toggle-row">
+          <span>
+            <span>Carry history between Logs</span>
+            <span className="muted small">
+              {share
+                ? 'On: the Prev column and PR tags use your workouts from every Log, so a new Log picks up where you left off.'
+                : 'Off: each Log starts fresh. The Prev column and PR tags only use workouts in the same Log.'}
+            </span>
+          </span>
+          <input type="checkbox" className="switch" checked={share}
+            onChange={(e) => setState((s) => ({ ...s, settings: { ...s.settings, shareHistory: e.target.checked } }))} />
+        </label>
+      </section>
 
       <section className="panel">
         <div className="panel-head"><h3>Saved workouts</h3><button className="btn sm" onClick={() => onEditTemplate(null)}>+ New</button></div>
@@ -90,19 +87,6 @@ export default function Settings({ state, setState, showToast, onEditTemplate })
         <button className="btn wide" onClick={loadSample}>Load sample data</button>
         <button className="btn wide danger" onClick={clearAll}>Erase all data</button>
         <input ref={fileRef} type="file" accept="application/json,.json" hidden onChange={(e) => importJSON(e.target.files[0])} />
-      </section>
-
-      <section className="panel">
-        <div className="panel-head"><h3>Exercises</h3><button className="btn sm" onClick={addExercise}>+ Add</button></div>
-        {[...state.exercises].sort((a, b) => a.name.localeCompare(b.name)).map((e) => (
-          <div key={e.id} className="list-row">
-            <div>{e.name}</div>
-            <div className="row-actions">
-              <button className="btn sm" onClick={() => renameExercise(e)}>Rename</button>
-              {!used.has(e.id) && <button className="btn sm danger" onClick={() => deleteExercise(e)}>Delete</button>}
-            </div>
-          </div>
-        ))}
       </section>
 
       <p className="muted small note">LiftLog v{__APP_VERSION__}</p>
