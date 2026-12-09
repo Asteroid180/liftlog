@@ -117,16 +117,17 @@ export function exerciseStats(workouts, exId) {
       if (it.exId !== exId) continue
       const sets = it.sets.filter(isValidSet)
       if (!sets.length) continue
-      let top = sets[0], volume = 0
+      let top = sets[0], heavy = sets[0], volume = 0
       for (const s of sets) {
         volume += num(s.kg) * num(s.reps)
+        if (num(s.kg) > num(heavy.kg) || (num(s.kg) === num(heavy.kg) && num(s.reps) > num(heavy.reps))) heavy = s
         if (e1rm(s.kg, s.reps) > e1rm(top.kg, top.reps)) top = s
         if (!bestKg || num(s.kg) > num(bestKg.kg)) bestKg = { ...s, date: w.date }
         if (!bestE || e1rm(s.kg, s.reps) > bestE.value)
           bestE = { value: e1rm(s.kg, s.reps), kg: s.kg, reps: s.reps, date: w.date }
       }
       totalSets += sets.length
-      sessions.push({ date: w.date, sets, top, volume, e1rm: e1rm(top.kg, top.reps) })
+      sessions.push({ date: w.date, sets, top, heavy, maxKg: num(heavy.kg), volume, e1rm: e1rm(top.kg, top.reps) })
     }
   }
   return { sessions, bestE, bestKg, totalSets }

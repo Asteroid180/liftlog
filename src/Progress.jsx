@@ -1,4 +1,5 @@
-import { useMemo } from 'react'
+import { useMemo, useState } from 'react'
+import LineChart from './Chart.jsx'
 import { exerciseStats, fmtDate, fmtKg, num } from './logic.js'
 
 export default function Progress({ state, onOpen }) {
@@ -55,7 +56,7 @@ export function ExerciseDetail({ state, exId, name }) {
         <div><b>{fmtKg(num(st.bestKg.kg))}</b><span>heaviest kg</span><small>×{fmtKg(num(st.bestKg.reps))} · {fmtDate(st.bestKg.date)}</small></div>
         <div><b>{st.sessions.length}</b><span>sessions</span><small>{st.totalSets} sets</small></div>
       </div>
-      {chrono.length > 1 && <Spark values={chrono.map((s) => s.e1rm)} />}
+      <ProgressChart chrono={chrono} />
       <table className="grid">
         <thead><tr><th>Date</th><th>Sets</th><th>e1RM</th><th>Vol</th></tr></thead>
         <tbody>
@@ -73,18 +74,57 @@ export function ExerciseDetail({ state, exId, name }) {
   )
 }
 
-function Spark({ values }) {
-  const W = 320, H = 80, P = 6
-  const min = Math.min(...values), max = Math.max(...values)
-  const span = max - min || 1
-  const pts = values.map((v, i) => [
-    P + (i * (W - 2 * P)) / (values.length - 1),
-    H - P - ((v - min) * (H - 2 * P)) / span,
-  ])
+const METRICS = {
+  heavy: { name: 'Heaviest', unit: 'kg', get: (s) => s.maxKg, label: (s) => `top set ${fmtKg(num(s.heavy.kg))}×${fmtKg(num(s.heavy.reps))}` },
+  volume: { name: 'Volume', unit: 'kg', get: (s) => s.volume, label: (s) => `${s.sets.length} sets, kg × reps summed` },
+  e1rm: { name: 'Est. 1RM', unit: 'kg', get: (s) => s.e1rm, label: (s) => `from ${fmtKg(num(s.top.kg))}×${fmtKg(num(s.top.reps))}` },
+}
+const RANGES = [['3M', 91], ['6M', 182], ['1Y', 365], ['All', null]]
+const DAY = 86400000
+
+function load(key, fallback) {
+  try { return localStorage.getItem(key) || fallback } catch { return fallback }
+}
+function store(key, v) {
+  try { localStorage.setItem(key, v) } catch { /* ignore */ }
+}
+
+function ProgressChart({ chrono }) {
+  const [metric, setMetric] = useState(() => (METRICS[load('liftlog.chart.metric')] ? load('liftlog.chart.metric') : 'heavy'))
+  const [range, setRange] = useState(() => load('liftlog.chart.range', 'All'))
+  const m = METRICS[metric]
+
+  const points = useMemo(() => {
+    const days = RANGES.find(([k]) => k === range)?.[1]
+    const cutoff = days ? Date.now() - days * DAY : -Infinity
+    return chrono
+      .map((s) => ({ t: new Date(s.date).getTime(), y: m.get(s), label: m.label(s) }))
+      .filter((p) => p.t >= cutoff)
+  }, [chrono, metric, range])
+
+  const change = points.length > 1 ? points[points.length - 1].y - points[0].y : null
+
   return (
-    <svg className="spark" viewBox={`0 0 ${W} ${H}`} preserveAspectRatio="none" aria-label="Estimated 1RM trend">
-      <polyline points={pts.map((p) => p.join(',')).join(' ')} />
-      {pts.map(([x, y], i) => <circle key={i} cx={x} cy={y} r="2.5" />)}
-    </svg>
+    <div className="chart-box">
+      <div className="seg-row">
+        <div className="seg" role="tablist" aria-label="Metric">
+          {Object.entries(METRICS).map(([k, v]) => (
+            <button key={k} className={k === metric ? 'on' : ''} onClick={() => { setMetric(k); store('liftlog.chart.metric', k) }}>{v.name}</button>
+          ))}
+        </div>
+        <div className="seg small-seg" role="tablist" aria-label="Range">
+          {RANGES.map(([k]) => (
+            <button key={k} className={k === range ? 'on' : ''} onClick={() => { setRange(k); store('liftlog.chart.range', k) }}>{k}</button>
+          ))}
+        </div>
+      </div>
+      {change !== null && (
+        <div className="chart-change">
+          <span className={change > 0 ? 'up' : change < 0 ? 'down' : ''}>{change > 0 ? '+' : ''}{fmtKg(change)} kg</span>
+          <span className="muted small"> over {points.length} sessions in range</span>
+        </div>
+      )}
+      <LineChart points={points} unit={m.unit} />
+    </div>
   )
 }
