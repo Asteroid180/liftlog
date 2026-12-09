@@ -242,17 +242,31 @@ h3 { font-size: 13px; text-transform: uppercase; letter-spacing: .08em; color: v
 .cal-day.sel.marked::after { background: var(--accent-ink); }
 .cal-day:disabled { background: transparent; opacity: .25; }
 
-/* Start row (one-tap templates) */
-.start { margin: -2px 0 14px; }
-.start-label { font-size: 12px; color: var(--muted); margin: 0 2px 8px; }
-.start-row { display: flex; flex-wrap: wrap; gap: 8px; }
-.chip {
-  min-height: 44px; padding: 0 16px; border-radius: 12px; font-weight: 700; font-size: 15px;
-  background: var(--panel); border: 1px solid var(--line);
+/* Start buttons + saved-workout dropdown */
+.start { position: relative; display: grid; grid-template-columns: minmax(0,1fr) minmax(0,1fr); gap: 8px; margin: -2px 0 14px; }
+.start-btn {
+  min-height: 48px; border-radius: 12px; font-weight: 700; font-size: 15px;
+  background: var(--panel); border: 1px solid var(--line); padding: 0 12px;
 }
-.chip:active { border-color: var(--accent); }
-.chip.primary { background: var(--accent); color: var(--accent-ink); border-color: var(--accent); }
-.chip.ghost { background: transparent; border-style: dashed; color: var(--muted); }
+.start-btn.primary { background: var(--accent); color: var(--accent-ink); border-color: var(--accent); }
+.start-btn.open { border-color: var(--accent); }
+.dd-catch { position: fixed; inset: 0; z-index: 14; }
+.dropdown {
+  position: absolute; top: calc(100% + 6px); left: 0; right: 0; z-index: 15;
+  background: var(--panel); border: 1px solid var(--line); border-radius: 14px;
+  box-shadow: 0 12px 32px rgba(0,0,0,.5); overflow: hidden; animation: fade .12s;
+}
+.dd-search { margin: 8px; width: calc(100% - 16px); }
+.dd-list { max-height: 50vh; overflow-y: auto; }
+.dd-item {
+  display: flex; flex-direction: column; align-items: flex-start; gap: 2px; width: 100%;
+  background: none; border: none; border-bottom: 1px solid var(--line); padding: 12px 14px; text-align: left;
+  font-weight: 600; font-size: 15px;
+}
+.dd-item .small { font-weight: 400; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; max-width: 100%; }
+.dd-item:active { background: var(--panel-2); }
+.dd-new { color: var(--accent); border-bottom: none; }
+.dd-empty { padding: 12px 14px; margin: 0; border-bottom: 1px solid var(--line); }
 
 /* Template editor */
 .tpl-list { margin: 8px 0 4px; }

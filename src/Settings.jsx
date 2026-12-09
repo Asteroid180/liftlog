@@ -57,8 +57,8 @@ export default function Settings({ state, setState, showToast, onEditTemplate })
       <div className="topbar"><h1>Settings</h1></div>
 
       <section className="panel">
-        <div className="panel-head"><h3>Workout templates</h3><button className="btn sm" onClick={() => onEditTemplate(null)}>+ New</button></div>
-        {state.templates.length === 0 && <p className="muted small">Create days like “Push Day” to start them in one tap from the Log screen. You can also save any workout as a template from its ⋯ menu.</p>}
+        <div className="panel-head"><h3>Saved workouts</h3><button className="btn sm" onClick={() => onEditTemplate(null)}>+ New</button></div>
+        {state.templates.length === 0 && <p className="muted small">Create days like “Push Day”, then load them from Saved workout on the Log screen. You can also save any logged workout from its ⋯ menu.</p>}
         {state.templates.map((t) => (
           <div key={t.id} className="list-row">
             <div><div>{t.name}</div><div className="muted small">{t.items.map((it) => exName(it.exId)).join(', ') || 'No exercises'}</div></div>

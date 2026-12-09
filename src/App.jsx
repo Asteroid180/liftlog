@@ -15,6 +15,8 @@ export default function App() {
   const [editingId, setEditingId] = useState(null)
   const [modal, setModal] = useState(null) // {type, ...}
   const [toast, setToast] = useState(null)
+  const [savedOpen, setSavedOpen] = useState(false)
+  const [savedQ, setSavedQ] = useState('')
 
   useEffect(() => { saveState(state) }, [state])
 
@@ -23,12 +25,13 @@ export default function App() {
   useEffect(() => {
     backRef.current = () => {
       if (closeDialog()) return true
+      if (savedOpen) { setSavedOpen(false); return true }
       if (modal) { setModal(null); return true }
       if (editingId) { setEditingId(null); return true }
       if (tab !== 'log') { setTab('log'); return true }
       return false
     }
-  }, [modal, editingId, tab])
+  }, [modal, editingId, tab, savedOpen])
   useEffect(() => onBack(() => backRef.current()), [])
 
   const showToast = (msg) => {
@@ -177,14 +180,39 @@ export default function App() {
 
             {!active && (
               <div className="start">
-                <div className="start-label">Start a workout</div>
-                <div className="start-row">
-                  <button className="chip primary" onClick={() => startWorkout()}>+ Blank</button>
-                  {state.templates.map((t) => (
-                    <button key={t.id} className="chip" onClick={() => startWorkout(t)}>{t.name}</button>
-                  ))}
-                  <button className="chip ghost" onClick={() => setModal({ type: 'tplEdit', template: null })}>+ Template</button>
-                </div>
+                <button className="start-btn primary" onClick={() => startWorkout()}>+ Blank workout</button>
+                <button className={'start-btn' + (savedOpen ? ' open' : '')} onClick={() => { setSavedOpen((o) => !o); setSavedQ('') }}>
+                  Saved workout <span className="caret">▾</span>
+                </button>
+                {savedOpen && (
+                  <>
+                    <div className="dd-catch" onClick={() => setSavedOpen(false)} />
+                    <div className="dropdown" role="menu">
+                      {state.templates.length > 6 && (
+                        <input className="search dd-search" placeholder="Search saved workouts…" value={savedQ}
+                          onChange={(e) => setSavedQ(e.target.value)} />
+                      )}
+                      <div className="dd-list">
+                        {state.templates.length === 0 && (
+                          <p className="muted small dd-empty">No saved workouts yet. Create one like “Push Day” to load all its exercises in one tap.</p>
+                        )}
+                        {[...state.templates]
+                          .filter((t) => t.name.toLowerCase().includes(savedQ.trim().toLowerCase()))
+                          .sort((a, b) => a.name.localeCompare(b.name))
+                          .map((t) => (
+                            <button key={t.id} className="dd-item" role="menuitem"
+                              onClick={() => { setSavedOpen(false); startWorkout(t) }}>
+                              <span>{t.name}</span>
+                              <span className="muted small">{t.items.map((it) => exName(it.exId)).join(', ')}</span>
+                            </button>
+                          ))}
+                      </div>
+                      <button className="dd-item dd-new" onClick={() => { setSavedOpen(false); setModal({ type: 'tplEdit', template: null }) }}>
+                        + Create saved workout
+                      </button>
+                    </div>
+                  </>
+                )}
               </div>
             )}
 
@@ -280,7 +308,7 @@ export default function App() {
                   {!modal.isActive && editingId !== w.id && (
                     <button className="row-btn" onClick={() => { setEditingId(w.id); setModal(null) }}>Edit</button>
                   )}
-                  <button className="row-btn" disabled={!w.items.length} onClick={() => saveAsTemplate(w)}>Save as template</button>
+                  <button className="row-btn" disabled={!w.items.length} onClick={() => saveAsTemplate(w)}>Save as a saved workout</button>
                   <button className="row-btn danger" onClick={() => deleteWorkout(w.id)}>
                     {modal.isActive ? 'Discard workout' : 'Delete workout'}
                   </button>

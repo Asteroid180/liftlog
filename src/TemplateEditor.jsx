@@ -43,7 +43,7 @@ export default function TemplateEditor({ template, exercises, recentOrder, exNam
 
   return (
     <>
-      <h2>{isNew ? 'New template' : 'Edit template'}</h2>
+      <h2>{isNew ? 'New saved workout' : 'Edit saved workout'}</h2>
       <input
         className="search" placeholder="Name, e.g. Push Day" value={name}
         autoFocus={isNew && !name} onChange={(e) => setName(e.target.value)}
@@ -71,7 +71,7 @@ export default function TemplateEditor({ template, exercises, recentOrder, exNam
 
       <div className="dialog-actions">
         {!isNew && <button className="btn danger" style={{ marginRight: 'auto' }} onClick={() => onDelete(template)}>Delete</button>}
-        <button className="btn primary" disabled={!name.trim() || !items.length} onClick={save}>Save template</button>
+        <button className="btn primary" disabled={!name.trim() || !items.length} onClick={save}>Save</button>
       </div>
     </>
   )
