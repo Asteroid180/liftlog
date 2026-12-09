@@ -324,3 +324,14 @@ h2 .back { margin: 0 6px 0 -8px; font-size: 22px; color: var(--text); }
 .switch:checked::after { transform: translateX(20px); background: var(--accent-ink); }
 .switch:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
 .tabs button { font-size: 11.5px; }
+
+/* Workouts/Exercises tab */
+.lib-seg { display: flex; margin: -4px 0 12px; background: var(--panel); }
+.lib-seg button { flex: 1; min-height: 40px; font-size: 14px; }
+.lib-seg button.on { background: var(--panel-2); }
+.count { font-size: 11px; color: var(--muted); font-weight: 600; margin-left: 2px; }
+.lib-bar { display: flex; gap: 8px; align-items: stretch; }
+.lib-bar .search { margin: 0; flex: 1; }
+.lib-new { margin: 0 0 10px; }
+.btn.primary:disabled { opacity: .3; }
+.tabs button { line-height: 1.1; text-align: center; padding: 0 2px; }

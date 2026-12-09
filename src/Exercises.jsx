@@ -52,11 +52,10 @@ export default function Exercises({ state, setState, onOpen }) {
 
   return (
     <>
-      <div className="topbar">
-        <h1>Exercises</h1>
-        <button className="btn primary sm" onClick={() => addExercise()}>+ Add</button>
+      <div className="lib-bar">
+        <input className="search" placeholder={`Search ${state.exercises.length} exercises…`} value={q} onChange={(e) => setQ(e.target.value)} />
+        <button className="btn primary" onClick={() => addExercise()}>+ Add</button>
       </div>
-      <input className="search" placeholder={`Search ${state.exercises.length} exercises…`} value={q} onChange={(e) => setQ(e.target.value)} />
 
       <section className="panel ex-panel">
         {list.length === 0 && (

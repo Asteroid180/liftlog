@@ -3,10 +3,9 @@ import { emptyState, sampleState, toCSV, validateBackup } from './logic.js'
 import { canShareFiles, shareTextFile } from './platform.js'
 import { ask, notify, showText } from './dialog.jsx'
 
-export default function Settings({ state, setState, showToast, onEditTemplate }) {
+export default function Settings({ state, setState, showToast }) {
   const fileRef = useRef()
   const share = state.settings?.shareHistory !== false
-  const exName = (id) => state.exercises.find((e) => e.id === id)?.name ?? '?'
   const stamp = () => new Date().toISOString().slice(0, 10)
 
   const doExport = async (filename, text, mime, hint) => {
@@ -63,19 +62,6 @@ export default function Settings({ state, setState, showToast, onEditTemplate })
           <input type="checkbox" className="switch" checked={share}
             onChange={(e) => setState((s) => ({ ...s, settings: { ...s.settings, shareHistory: e.target.checked } }))} />
         </label>
-      </section>
-
-      <section className="panel">
-        <div className="panel-head"><h3>Saved workouts</h3><button className="btn sm" onClick={() => onEditTemplate(null)}>+ New</button></div>
-        {state.templates.length === 0 && <p className="muted small">Create days like “Push Day”, then load them from Saved workout on the Log screen. You can also save any logged workout from its ⋯ menu.</p>}
-        {state.templates.map((t) => (
-          <div key={t.id} className="list-row">
-            <div><div>{t.name}</div><div className="muted small">{t.items.map((it) => exName(it.exId)).join(', ') || 'No exercises'}</div></div>
-            <div className="row-actions">
-              <button className="btn sm" onClick={() => onEditTemplate(t)}>Edit</button>
-            </div>
-          </div>
-        ))}
       </section>
 
       <section className="panel">

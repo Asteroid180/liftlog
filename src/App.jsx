@@ -2,7 +2,7 @@ import { useEffect, useMemo, useRef, useState } from 'react'
 import Sheet from './Sheet.jsx'
 import Progress, { ExerciseDetail } from './Progress.jsx'
 import Settings from './Settings.jsx'
-import Exercises from './Exercises.jsx'
+import Library from './Library.jsx'
 import Calendar from './Calendar.jsx'
 import Picker from './Picker.jsx'
 import TemplateEditor from './TemplateEditor.jsx'
@@ -331,18 +331,22 @@ export default function App() {
           />
         )}
 
-        {tab === 'exercises' && (
-          <Exercises state={state} setState={setState} onOpen={(exId) => setModal({ type: 'exDetail', exId })} />
+        {tab === 'library' && (
+          <Library
+            state={state} setState={setState} exName={exName} canStart={!active}
+            onStart={(t) => { setTab('log'); startWorkout(t) }}
+            onEditTemplate={(t) => setModal({ type: 'tplEdit', template: t })}
+            onOpenExercise={(exId) => setModal({ type: 'exDetail', exId })}
+          />
         )}
 
         {tab === 'settings' && (
-          <Settings state={state} setState={setState} showToast={showToast}
-            onEditTemplate={(t) => setModal({ type: 'tplEdit', template: t })} />
+          <Settings state={state} setState={setState} showToast={showToast} />
         )}
       </main>
 
       <nav className="tabs">
-        {[['log', 'Log', '▤'], ['progress', 'Progress', '↗'], ['exercises', 'Exercises', '☰'], ['settings', 'Settings', '⚙']].map(([id, label, icon]) => (
+        {[['log', 'Log', '▤'], ['progress', 'Progress', '↗'], ['library', 'Workouts/ Exercises', '☰'], ['settings', 'Settings', '⚙']].map(([id, label, icon]) => (
           <button key={id} className={tab === id ? 'on' : ''} onClick={() => { setTab(id); setModal(null); setSavedOpen(false) }}>
             <span className="tab-icon">{icon}</span>{label}
           </button>
