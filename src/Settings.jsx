@@ -1,5 +1,5 @@
 import { useRef } from 'react'
-import { toCSV, uid, validateBackup } from './logic.js'
+import { emptyState, sampleState, toCSV, uid, validateBackup } from './logic.js'
 import { canShareFiles, shareTextFile } from './platform.js'
 import { ask, notify, promptText, showText } from './dialog.jsx'
 
@@ -31,6 +31,18 @@ export default function Settings({ state, setState, showToast, onEditTemplate })
     } finally {
       fileRef.current.value = ''
     }
+  }
+
+  const loadSample = async () => {
+    const has = state.workouts.length || state.templates.length
+    if (has && !(await ask('This replaces everything currently in the app with 20 sample Push/Pull/Leg workouts and 3 saved workouts. Export a backup first if you want to keep your data.', { title: 'Load sample data?', ok: 'Replace', danger: true }))) return
+    setState(sampleState())
+    showToast('Sample data loaded')
+  }
+  const clearAll = async () => {
+    if (!(await ask('Deletes every workout, saved workout and custom exercise.', { title: 'Erase all data?', ok: 'Erase', danger: true }))) return
+    setState(emptyState())
+    showToast('All data erased')
   }
 
   const addExercise = async () => {
@@ -75,6 +87,8 @@ export default function Settings({ state, setState, showToast, onEditTemplate })
         <button className="btn wide" onClick={exportJSON}>Export backup (.json)</button>
         <button className="btn wide" onClick={exportCSV}>Export for Excel (.csv)</button>
         <button className="btn wide" onClick={() => fileRef.current.click()}>Restore from backup…</button>
+        <button className="btn wide" onClick={loadSample}>Load sample data</button>
+        <button className="btn wide danger" onClick={clearAll}>Erase all data</button>
         <input ref={fileRef} type="file" accept="application/json,.json" hidden onChange={(e) => importJSON(e.target.files[0])} />
       </section>
 

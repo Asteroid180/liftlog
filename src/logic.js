@@ -43,9 +43,15 @@ export function e1rm(kg, reps) {
   return kg * (1 + reps / 30)
 }
 
+/** Weights as entered: up to 2 dp (e.g. 46.25), no trailing zeros. */
 export const fmtKg = (n) => {
   if (n === null || n === undefined) return ''
-  return Number.isInteger(n) ? String(n) : String(Math.round(n * 10) / 10)
+  return String(Math.round(n * 100) / 100)
+}
+/** Derived estimates (e1RM, changes): 1 dp. */
+export const fmt1 = (n) => {
+  if (n === null || n === undefined) return ''
+  return String(Math.round(n * 10) / 10)
 }
 
 export const byDateDesc = (a, b) => (a.date < b.date ? 1 : a.date > b.date ? -1 : 0)
@@ -193,4 +199,82 @@ export function nowISO() {
   const d = new Date()
   const p = (n) => String(n).padStart(2, '0')
   return `${d.getFullYear()}-${p(d.getMonth() + 1)}-${p(d.getDate())}T${p(d.getHours())}:${p(d.getMinutes())}:${p(d.getSeconds())}`
+}
+
+// ---------- Sample data (for trying the app out) ----------
+
+const SAMPLE_PLAN = {
+  Push: [
+    // [exercise, sets, repLo, repHi, startKg, stepKg]
+    ['Bench Press', 4, 5, 8, 70, 2.5],
+    ['Overhead Press', 3, 6, 8, 40, 1.25],
+    ['Incline Dumbbell Press', 3, 8, 10, 22, 2],
+    ['Lateral Raise', 3, 12, 15, 8, 1],
+    ['Tricep Pushdown', 3, 10, 12, 25, 2.5],
+  ],
+  Pull: [
+    ['Deadlift', 3, 5, 5, 120, 5],
+    ['Pull-up', 3, 6, 10, 0, 2.5],
+    ['Barbell Row', 4, 6, 8, 60, 2.5],
+    ['Face Pull', 3, 15, 15, 15, 1.25],
+    ['Bicep Curl', 3, 10, 12, 12, 1],
+  ],
+  Legs: [
+    ['Squat', 4, 5, 5, 90, 2.5],
+    ['Romanian Deadlift', 3, 8, 8, 80, 2.5],
+    ['Leg Press', 3, 10, 12, 140, 5],
+    ['Leg Curl', 3, 12, 12, 35, 2.5],
+    ['Calf Raise', 4, 12, 15, 60, 5],
+  ],
+}
+
+/** 20 sessions of Push/Pull/Legs ending yesterday, plus matching saved workouts. */
+export function sampleState(now = new Date(), sessions = 20) {
+  let seed = 7
+  const rand = () => ((seed = (seed * 16807) % 2147483647) - 1) / 2147483646
+  const base = emptyState()
+  const idOf = Object.fromEntries(base.exercises.map((e) => [e.name, e.id]))
+  const days = ['Push', 'Pull', 'Legs']
+  const title = { Push: 'Push Day', Pull: 'Pull Day', Legs: 'Leg Day' }
+  const round = (kg, step) => Math.round(kg / step) * step
+
+  // Session dates: work backwards from yesterday with 1–3 day gaps
+  const dates = []
+  const d = new Date(now.getFullYear(), now.getMonth(), now.getDate() - 1, 18, 0, 0)
+  for (let i = 0; i < sessions; i++) {
+    dates.unshift(new Date(d))
+    d.setDate(d.getDate() - (rand() < 0.5 ? 1 : rand() < 0.7 ? 2 : 3))
+    d.setHours(17 + Math.floor(rand() * 3), Math.floor(rand() * 60))
+  }
+
+  const p = (n) => String(n).padStart(2, '0')
+  const iso = (x) => `${x.getFullYear()}-${p(x.getMonth() + 1)}-${p(x.getDate())}T${p(x.getHours())}:${p(x.getMinutes())}:00`
+  const done = { Push: 0, Pull: 0, Legs: 0 }
+
+  const workouts = dates.map((date, i) => {
+    const day = days[i % 3]
+    const n = done[day]++
+    return {
+      id: uid(), date: iso(date), title: title[day], finished: true,
+      items: SAMPLE_PLAN[day].map(([name, sets, lo, hi, start, step]) => {
+        // Progress roughly every other session, with the odd stall/deload
+        const progress = Math.floor(n * (0.6 + rand() * 0.3))
+        const kg = round(start + progress * step, step)
+        return {
+          id: uid(), exId: idOf[name],
+          sets: Array.from({ length: sets }, (_, k) => {
+            const reps = Math.max(lo - 1, Math.min(hi, hi - k - Math.floor(rand() * 2) + (rand() < 0.15 ? 1 : 0)))
+            return { id: uid(), kg: String(kg), reps: String(lo === hi ? lo - (k === sets - 1 && rand() < 0.3 ? 1 : 0) : reps) }
+          }),
+        }
+      }),
+    }
+  })
+
+  const templates = days.map((day) => ({
+    id: uid(), name: title[day],
+    items: SAMPLE_PLAN[day].map(([name, sets]) => ({ exId: idOf[name], sets })),
+  }))
+
+  return { ...base, workouts, templates }
 }

@@ -5,7 +5,7 @@ import Settings from './Settings.jsx'
 import Calendar from './Calendar.jsx'
 import Picker from './Picker.jsx'
 import TemplateEditor from './TemplateEditor.jsx'
-import { byDateDesc, cleanWorkout, lastSessionSets, nowISO, uid } from './logic.js'
+import { byDateDesc, cleanWorkout, lastSessionSets, nowISO, sampleState, uid } from './logic.js'
 import { loadState, onBack, saveState, tap } from './platform.js'
 import { DialogHost, ask, closeDialog } from './dialog.jsx'
 
@@ -227,7 +227,10 @@ export default function App() {
             {past.length === 0 && !active && (
               <div className="empty">
                 <p>No workouts yet.</p>
-                <p className="muted">Tap <b>New workout</b> to start your first sheet. Past sessions will stack up underneath so you can always see what you did last time.</p>
+                <p className="muted">Start a workout above. Past sessions stack up underneath so you can always see what you did last time.</p>
+                {state.templates.length === 0 && (
+                  <button className="btn" onClick={() => { setState(sampleState()); showToast('Sample data loaded') }}>Try it with sample data</button>
+                )}
               </div>
             )}
 

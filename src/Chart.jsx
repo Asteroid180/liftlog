@@ -25,7 +25,7 @@ const fmtAxis = (v) => (v >= 10000 ? `${Math.round(v / 1000)}k` : v >= 1000 ? `$
  * Time-series line chart. points: [{t: ms, y: number, label: string}]
  * The x-axis is true time (gaps between sessions are shown to scale).
  */
-export default function LineChart({ points, unit }) {
+export default function LineChart({ points, unit, fmt = fmtKg }) {
   const wrap = useRef()
   const [w, setW] = useState(320)
   const [sel, setSel] = useState(null)
@@ -90,7 +90,7 @@ export default function LineChart({ points, unit }) {
       </svg>
       <div className="chart-readout">
         {s ? (
-          <><b>{fmtKg(s.y)} {unit}</b> <span className="muted">· {new Date(s.t).toLocaleDateString('en-GB', { weekday: 'short', day: 'numeric', month: 'short', year: 'numeric' })} · {s.label}</span></>
+          <><b>{fmt(s.y)} {unit}</b> <span className="muted">· {new Date(s.t).toLocaleDateString('en-GB', { weekday: 'short', day: 'numeric', month: 'short', year: 'numeric' })} · {s.label}</span></>
         ) : (
           <span className="muted">Tap the chart to inspect a session</span>
         )}

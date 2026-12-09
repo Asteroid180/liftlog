@@ -68,3 +68,21 @@ test('CSV export and backup validation', () => {
   assert.throws(() => validateBackup({ exercises: [] }))
   assert.equal(validateBackup(state).workouts.length, 3)
 })
+
+test('sample data: 20 PPL sessions ending yesterday, 3 templates, all valid', async () => {
+  const { sampleState, exerciseStats: st } = await import('../src/logic.js')
+  const now = new Date(2026, 11, 9, 12)
+  const s = sampleState(now)
+  assert.equal(s.workouts.length, 20)
+  assert.deepEqual(s.templates.map((t) => t.name), ['Push Day', 'Pull Day', 'Leg Day'])
+  const dates = s.workouts.map((w) => w.date)
+  assert.ok(dates.every((d, i) => i === 0 || d > dates[i - 1]), 'chronological')
+  assert.equal(dates.at(-1).slice(0, 10), '2026-12-08')
+  for (const w of s.workouts) for (const it of w.items) {
+    assert.ok(it.exId, 'exercise exists')
+    assert.ok(it.sets.every(isValidSet))
+  }
+  const bench = s.exercises.find((e) => e.name === 'Bench Press').id
+  const ses = st(s.workouts, bench).sessions
+  assert.ok(ses[0].maxKg > ses.at(-1).maxKg, 'bench goes up over time')
+})

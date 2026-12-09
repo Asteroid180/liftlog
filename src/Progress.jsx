@@ -1,6 +1,6 @@
 import { useMemo, useState } from 'react'
 import LineChart from './Chart.jsx'
-import { exerciseStats, fmtDate, fmtKg, num } from './logic.js'
+import { exerciseStats, fmt1, fmtDate, fmtKg, num } from './logic.js'
 
 export default function Progress({ state, onOpen }) {
   const rows = useMemo(() => state.exercises
@@ -30,7 +30,7 @@ export default function Progress({ state, onOpen }) {
                 <tr key={e.id} className="tap" onClick={() => onOpen(e.id)}>
                   <td className="c-ex">{e.name}</td>
                   <td>{fmtKg(num(st.bestE.kg))}×{fmtKg(num(st.bestE.reps))}</td>
-                  <td>{fmtKg(st.bestE.value)}</td>
+                  <td>{fmt1(st.bestE.value)}</td>
                   <td className="muted small">{fmtDate(st.sessions[0].date)}</td>
                 </tr>
               ))}
@@ -52,7 +52,7 @@ export function ExerciseDetail({ state, exId, name }) {
     <>
       <h2>{name}</h2>
       <div className="stats">
-        <div><b>{fmtKg(st.bestE.value)}</b><span>best e1RM kg</span><small>{fmtKg(num(st.bestE.kg))}×{fmtKg(num(st.bestE.reps))} · {fmtDate(st.bestE.date)}</small></div>
+        <div><b>{fmt1(st.bestE.value)}</b><span>best e1RM kg</span><small>{fmtKg(num(st.bestE.kg))}×{fmtKg(num(st.bestE.reps))} · {fmtDate(st.bestE.date)}</small></div>
         <div><b>{fmtKg(num(st.bestKg.kg))}</b><span>heaviest kg</span><small>×{fmtKg(num(st.bestKg.reps))} · {fmtDate(st.bestKg.date)}</small></div>
         <div><b>{st.sessions.length}</b><span>sessions</span><small>{st.totalSets} sets</small></div>
       </div>
@@ -64,7 +64,7 @@ export function ExerciseDetail({ state, exId, name }) {
             <tr key={i}>
               <td className="small">{fmtDate(s.date)}</td>
               <td className="small">{s.sets.map((x) => `${fmtKg(num(x.kg))}×${fmtKg(num(x.reps))}`).join('  ')}</td>
-              <td>{fmtKg(s.e1rm)}</td>
+              <td>{fmt1(s.e1rm)}</td>
               <td className="muted small">{Math.round(s.volume)}</td>
             </tr>
           ))}
@@ -120,11 +120,11 @@ function ProgressChart({ chrono }) {
       </div>
       {change !== null && (
         <div className="chart-change">
-          <span className={change > 0 ? 'up' : change < 0 ? 'down' : ''}>{change > 0 ? '+' : ''}{fmtKg(change)} kg</span>
+          <span className={change > 0 ? 'up' : change < 0 ? 'down' : ''}>{change > 0 ? '+' : ''}{metric === 'heavy' ? fmtKg(change) : fmt1(change)} kg</span>
           <span className="muted small"> over {points.length} sessions in range</span>
         </div>
       )}
-      <LineChart points={points} unit={m.unit} />
+      <LineChart points={points} unit={m.unit} fmt={metric === 'heavy' ? fmtKg : fmt1} />
     </div>
   )
 }
