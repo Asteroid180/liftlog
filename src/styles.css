@@ -132,12 +132,13 @@ h3 { font-size: 13px; text-transform: uppercase; letter-spacing: .08em; color: v
   animation: fade .15s ease-out;
 }
 .modal {
-  width: 100%; max-width: 640px; max-height: 80vh; overflow-y: auto;
+  width: 100%; max-width: 640px; max-height: 85%; overflow-y: auto;
   background: var(--panel); border-top-left-radius: 18px; border-top-right-radius: 18px;
-  padding: 18px 14px calc(18px + var(--safe-bottom)); border-top: 1px solid var(--line);
+  padding: 18px 14px; border-top: 1px solid var(--line);
+  box-shadow: 0 -10px 30px rgba(0,0,0,.35);
   animation: up .18s ease-out;
 }
-.modal.tall { max-height: 90vh; }
+.modal.tall { max-height: calc(100% - var(--safe-top) - 12px); }
 @keyframes up { from { transform: translateY(30px); opacity: .6; } }
 @keyframes fade { from { opacity: 0; } }
 .row-btn {
@@ -279,3 +280,7 @@ h3 { font-size: 13px; text-transform: uppercase; letter-spacing: .08em; color: v
 .stepper span { min-width: 52px; text-align: center; font-weight: 700; }
 .stepper small { color: var(--muted); font-weight: 500; }
 h2 .back { margin: 0 6px 0 -8px; font-size: 22px; color: var(--text); }
+
+/* Bottom sheets stop above the tab bar so the tabs stay visible and tappable */
+.backdrop:not(.center) { bottom: calc(var(--tabs-h) + var(--safe-bottom)); }
+.backdrop.center { z-index: 25; }

@@ -257,7 +257,7 @@ export default function App() {
 
       <nav className="tabs">
         {[['log', 'Log', '▤'], ['progress', 'Progress', '↗'], ['settings', 'Settings', '⚙']].map(([id, label, icon]) => (
-          <button key={id} className={tab === id ? 'on' : ''} onClick={() => setTab(id)}>
+          <button key={id} className={tab === id ? 'on' : ''} onClick={() => { setTab(id); setModal(null); setSavedOpen(false) }}>
             <span className="tab-icon">{icon}</span>{label}
           </button>
         ))}
