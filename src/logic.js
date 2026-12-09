@@ -16,6 +16,8 @@ export function emptyState() {
     exercises: SEED_EXERCISES.map((name) => ({ id: uid(), name })),
     workouts: [],
     templates: [],
+    logs: [{ id: 'log1', name: 'My log' }],
+    currentLogId: 'log1',
   }
 }
 
@@ -152,12 +154,13 @@ export function cleanWorkout(w) {
 export function toCSV(state) {
   const names = Object.fromEntries(state.exercises.map((e) => [e.id, e.name]))
   const q = (s) => `"${String(s).replace(/"/g, '""')}"`
-  const rows = [['Date', 'Workout', 'Exercise', 'Set', 'kg', 'Reps', 'e1RM_kg']]
+  const logNames = Object.fromEntries((state.logs || []).map((l) => [l.id, l.name]))
+  const rows = [['Date', 'Log', 'Workout', 'Exercise', 'Set', 'kg', 'Reps', 'e1RM_kg']]
   for (const w of [...state.workouts].sort(byDateDesc).reverse()) {
     for (const it of w.items) {
       it.sets.filter(isValidSet).forEach((s, i) => {
         rows.push([
-          w.date.slice(0, 10), q(w.title || 'Workout'), q(names[it.exId] || '?'),
+          w.date.slice(0, 10), q(logNames[w.logId] || ''), q(w.title || 'Workout'), q(names[it.exId] || '?'),
           i + 1, num(s.kg), num(s.reps), Math.round(e1rm(s.kg, s.reps) * 10) / 10,
         ])
       })
@@ -171,12 +174,27 @@ export function toCSV(state) {
  * exIds; convert those (sets: null = use last session's count, or 3).
  */
 export function normalizeState(st) {
+  // Logs: named collections of workouts. Data from before logs existed goes into one log.
+  const logs = Array.isArray(st.logs) && st.logs.length ? st.logs : [{ id: 'log1', name: 'My log' }]
+  const ids = new Set(logs.map((l) => l.id))
+  const currentLogId = ids.has(st.currentLogId) ? st.currentLogId : logs[0].id
   return {
     ...st,
+    logs,
+    currentLogId,
+    workouts: (st.workouts || []).map((w) => (ids.has(w.logId) ? w : { ...w, logId: currentLogId })),
     templates: (st.templates || []).map((t) => (t.items ? t : {
       id: t.id, name: t.name, items: (t.exIds || []).map((exId) => ({ exId, sets: null })),
     })),
   }
+}
+
+/** Summary for the log switcher: workout count and date range. */
+export function logSummary(workouts, logId) {
+  const ws = workouts.filter((w) => w.logId === logId && w.finished)
+  if (!ws.length) return { count: 0, first: null, last: null }
+  const dates = ws.map((w) => w.date).sort()
+  return { count: ws.length, first: dates[0], last: dates[dates.length - 1] }
 }
 
 /** Basic shape check for imported backups. Throws on bad input. */
@@ -186,7 +204,7 @@ export function validateBackup(obj) {
     if (!Array.isArray(obj[k])) throw new Error(`Backup is missing "${k}"`)
   for (const w of obj.workouts)
     if (!w.id || !w.date || !Array.isArray(w.items)) throw new Error('Backup has a malformed workout')
-  return normalizeState({ v: 1, exercises: obj.exercises, workouts: obj.workouts, templates: obj.templates })
+  return normalizeState({ v: 1, exercises: obj.exercises, workouts: obj.workouts, templates: obj.templates, logs: obj.logs, currentLogId: obj.currentLogId })
 }
 
 export function fmtDate(iso) {
@@ -276,5 +294,6 @@ export function sampleState(now = new Date(), sessions = 20) {
     items: SAMPLE_PLAN[day].map(([name, sets]) => ({ exId: idOf[name], sets })),
   }))
 
-  return { ...base, workouts, templates }
+  const logId = 'sample'
+  return { ...base, logs: [{ id: logId, name: 'Sample PPL' }], currentLogId: logId, workouts: workouts.map((w) => ({ ...w, logId })), templates }
 }

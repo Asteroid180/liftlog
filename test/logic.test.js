@@ -64,7 +64,7 @@ test('CSV export and backup validation', () => {
   const state = { exercises: [{ id: 'bench', name: 'Bench "Press"' }, { id: 'squat', name: 'Squat' }], workouts, templates: [] }
   const csv = toCSV(state).split('\n')
   assert.equal(csv.length, 1 + 2 + 2 + 1)
-  assert.match(csv[1], /^2026-12-01,"Workout","Bench ""Press""",1,80,5,93.3$/)
+  assert.match(csv[1], /^2026-12-01,"","Workout","Bench ""Press""",1,80,5,93.3$/)
   assert.throws(() => validateBackup({ exercises: [] }))
   assert.equal(validateBackup(state).workouts.length, 3)
 })
@@ -85,4 +85,15 @@ test('sample data: 20 PPL sessions ending yesterday, 3 templates, all valid', as
   const bench = s.exercises.find((e) => e.name === 'Bench Press').id
   const ses = st(s.workouts, bench).sessions
   assert.ok(ses[0].maxKg > ses.at(-1).maxKg, 'bench goes up over time')
+})
+
+test('normalizeState puts pre-logs data into one log', async () => {
+  const { normalizeState, logSummary } = await import('../src/logic.js')
+  const st = normalizeState({ exercises: [], templates: [], workouts: [{ id: 'a', date: '2026-01-01T00:00:00', finished: true, items: [] }] })
+  assert.equal(st.logs.length, 1)
+  assert.equal(st.workouts[0].logId, st.currentLogId)
+  assert.equal(logSummary(st.workouts, st.currentLogId).count, 1)
+  const kept = normalizeState({ ...st, logs: [...st.logs, { id: 'x', name: 'B' }], currentLogId: 'x' })
+  assert.equal(kept.currentLogId, 'x')
+  assert.equal(kept.workouts[0].logId, st.logs[0].id)
 })

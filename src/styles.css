@@ -284,3 +284,22 @@ h2 .back { margin: 0 6px 0 -8px; font-size: 22px; color: var(--text); }
 /* Bottom sheets stop above the tab bar so the tabs stay visible and tappable */
 .backdrop:not(.center) { bottom: calc(var(--tabs-h) + var(--safe-bottom)); }
 .backdrop.center { z-index: 25; }
+
+/* Logs */
+.log-switch { background: none; border: none; padding: 0; text-align: left; display: flex; flex-direction: column; }
+.app-name { font-size: 12px; font-weight: 700; color: var(--muted); letter-spacing: .02em; }
+.log-name { font-size: 22px; font-weight: 700; letter-spacing: -.02em; line-height: 1.15; }
+.log-switch:active .log-name { color: var(--accent); }
+.log-row { display: flex; align-items: center; gap: 6px; border-bottom: 1px solid var(--line); padding: 4px 0; }
+.log-row:last-of-type { border-bottom: none; }
+.log-pick { flex: 1; min-width: 0; background: none; border: none; text-align: left; padding: 10px 2px; display: flex; flex-direction: column; gap: 2px; }
+.log-title { font-weight: 700; font-size: 15.5px; }
+.log-row.on .log-title, .tick { color: var(--accent); }
+.banner {
+  display: flex; align-items: center; justify-content: space-between; gap: 10px;
+  background: var(--panel); border: 1px solid color-mix(in srgb, var(--accent) 55%, var(--line));
+  border-radius: 12px; padding: 10px 12px; margin-bottom: 14px; font-size: 14px;
+}
+.scope-seg { margin: -4px 0 12px; max-width: 100%; background: var(--panel); }
+.scope-seg button.on { background: var(--panel-2); }
+.scope-seg button { max-width: 60vw; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }

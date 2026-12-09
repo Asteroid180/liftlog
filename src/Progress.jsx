@@ -2,7 +2,7 @@ import { useMemo, useState } from 'react'
 import LineChart from './Chart.jsx'
 import { exerciseStats, fmt1, fmtDate, fmtKg, num } from './logic.js'
 
-export default function Progress({ state, onOpen }) {
+export default function Progress({ state, onOpen, scope, setScope, logName, multipleLogs }) {
   const rows = useMemo(() => state.exercises
     .map((e) => ({ e, st: exerciseStats(state.workouts, e.id) }))
     .filter((r) => r.st.sessions.length)
@@ -12,6 +12,12 @@ export default function Progress({ state, onOpen }) {
   return (
     <>
       <div className="topbar"><h1>Progress</h1></div>
+      {multipleLogs && (
+        <div className="seg scope-seg" role="tablist" aria-label="Which logs">
+          <button className={scope === 'all' ? 'on' : ''} onClick={() => setScope('all')}>All logs</button>
+          <button className={scope === 'log' ? 'on' : ''} onClick={() => setScope('log')}>{logName}</button>
+        </div>
+      )}
       {rows.length === 0 ? (
         <div className="empty"><p className="muted">Finish a workout and your exercises will show up here with personal records.</p></div>
       ) : (

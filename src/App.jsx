@@ -5,9 +5,9 @@ import Settings from './Settings.jsx'
 import Calendar from './Calendar.jsx'
 import Picker from './Picker.jsx'
 import TemplateEditor from './TemplateEditor.jsx'
-import { byDateDesc, cleanWorkout, lastSessionSets, nowISO, sampleState, uid } from './logic.js'
+import { byDateDesc, cleanWorkout, fmtDate, lastSessionSets, logSummary, nowISO, sampleState, uid } from './logic.js'
 import { loadState, onBack, saveState, tap } from './platform.js'
-import { DialogHost, ask, closeDialog } from './dialog.jsx'
+import { DialogHost, ask, closeDialog, promptText } from './dialog.jsx'
 
 export default function App() {
   const [state, setState] = useState(loadState)
@@ -17,6 +17,7 @@ export default function App() {
   const [toast, setToast] = useState(null)
   const [savedOpen, setSavedOpen] = useState(false)
   const [savedQ, setSavedQ] = useState('')
+  const [progScope, setProgScope] = useState('all') // 'all' | 'log'
 
   useEffect(() => { saveState(state) }, [state])
 
@@ -42,8 +43,13 @@ export default function App() {
   const exById = useMemo(() => Object.fromEntries(state.exercises.map((e) => [e.id, e])), [state.exercises])
   const exName = (id) => exById[id]?.name ?? 'Unknown'
   const workouts = useMemo(() => [...state.workouts].sort(byDateDesc), [state.workouts])
+  const currentLog = state.logs.find((l) => l.id === state.currentLogId) ?? state.logs[0]
   const active = workouts.find((w) => !w.finished)
-  const past = workouts.filter((w) => w.finished)
+  const activeElsewhere = active && active.logId !== currentLog.id ? active : null
+  const past = workouts.filter((w) => w.finished && w.logId === currentLog.id)
+  const scopedState = progScope === 'log'
+    ? { ...state, workouts: state.workouts.filter((w) => w.logId === currentLog.id) }
+    : state
 
   // ---- mutations ----
   const updateWorkout = (id) => (fn) =>
@@ -58,7 +64,7 @@ export default function App() {
   const startWorkout = (template) => {
     setState((s) => {
       const w = {
-        id: uid(), date: nowISO(), title: template?.name ?? '', finished: false,
+        id: uid(), date: nowISO(), title: template?.name ?? '', finished: false, logId: s.currentLogId,
         items: (template?.items ?? []).filter((it) => s.exercises.some((e) => e.id === it.exId))
           .map((it) => newItem(it.exId, s.workouts, it.sets ?? undefined)),
       }
@@ -153,6 +159,54 @@ export default function App() {
     if (action === 'remove' || action === 'up' || action === 'down') setModal(null)
   }
 
+  // ---- logs ----
+  const switchLog = (id) => {
+    setState((s) => ({ ...s, currentLogId: id }))
+    setEditingId(null)
+    setModal(null)
+    window.scrollTo({ top: 0 })
+  }
+
+  const newLog = async () => {
+    setModal(null)
+    const name = await promptText('New log', '', { ok: 'Create', placeholder: 'e.g. Winter bulk 2026' })
+    if (!name?.trim()) return
+    const id = uid()
+    setState((s) => ({ ...s, logs: [...s.logs, { id, name: name.trim() }], currentLogId: id }))
+    window.scrollTo({ top: 0 })
+    showToast(`Switched to “${name.trim()}”`)
+  }
+
+  const renameLog = async (log) => {
+    setModal(null)
+    const name = await promptText('Rename log', log.name)
+    if (name?.trim()) setState((s) => ({ ...s, logs: s.logs.map((l) => (l.id === log.id ? { ...l, name: name.trim() } : l)) }))
+  }
+
+  const deleteLog = async (log) => {
+    setModal(null)
+    if (state.logs.length === 1) return ask('You need at least one log. Create another log first, or rename this one.', { title: 'Can’t delete your only log' })
+    const n = state.workouts.filter((w) => w.logId === log.id).length
+    const ok = await ask(
+      n ? `This permanently deletes the log and the ${n} workout${n === 1 ? '' : 's'} in it. To keep them, move them to another log first (⋯ on each workout), or export a backup.` : 'This log has no workouts.',
+      { title: `Delete “${log.name}”?`, ok: 'Delete', danger: true })
+    if (!ok) return
+    setState((s) => {
+      const logs = s.logs.filter((l) => l.id !== log.id)
+      return {
+        ...s, logs,
+        workouts: s.workouts.filter((w) => w.logId !== log.id),
+        currentLogId: s.currentLogId === log.id ? logs[0].id : s.currentLogId,
+      }
+    })
+  }
+
+  const moveWorkout = (workoutId, logId) => {
+    updateWorkout(workoutId)((w) => ({ ...w, logId }))
+    setModal(null)
+    showToast(`Moved to “${state.logs.find((l) => l.id === logId)?.name}”`)
+  }
+
   const sheetActions = (w, isActive) => ({
     finish: () => finishWorkout(w.id),
     doneEditing: () => doneEditing(w.id),
@@ -175,8 +229,18 @@ export default function App() {
         {tab === 'log' && (
           <>
             <div className="topbar">
-              <h1>LiftLog</h1>
+              <button className="log-switch" onClick={() => setModal({ type: 'logs' })}>
+                <span className="app-name">LiftLog</span>
+                <span className="log-name">{currentLog.name} <span className="caret">▾</span></span>
+              </button>
             </div>
+
+            {activeElsewhere && (
+              <div className="banner">
+                <span>Workout in progress in <b>{state.logs.find((l) => l.id === activeElsewhere.logId)?.name}</b></span>
+                <button className="btn sm" onClick={() => switchLog(activeElsewhere.logId)}>Go to it</button>
+              </div>
+            )}
 
             {!active && (
               <div className="start">
@@ -216,7 +280,7 @@ export default function App() {
               </div>
             )}
 
-            {active && (
+            {active && !activeElsewhere && (
               <Sheet
                 key={active.id}
                 workout={active} workouts={state.workouts} exName={exName}
@@ -224,7 +288,14 @@ export default function App() {
               />
             )}
 
-            {past.length === 0 && !active && (
+            {past.length === 0 && !active && state.workouts.some((w) => w.finished) && (
+              <div className="empty">
+                <p>“{currentLog.name}” is empty.</p>
+                <p className="muted">Start a workout above. Your history from other logs still feeds the Prev column, PRs and Progress charts.</p>
+              </div>
+            )}
+
+            {!state.workouts.some((w) => w.finished) && !active && (
               <div className="empty">
                 <p>No workouts yet.</p>
                 <p className="muted">Start a workout above. Past sessions stack up underneath so you can always see what you did last time.</p>
@@ -246,7 +317,11 @@ export default function App() {
         )}
 
         {tab === 'progress' && (
-          <Progress state={state} onOpen={(exId) => setModal({ type: 'exDetail', exId })} />
+          <Progress
+            state={scopedState} scope={progScope} setScope={setProgScope} logName={currentLog.name}
+            multipleLogs={state.logs.length > 1}
+            onOpen={(exId) => setModal({ type: 'exDetail', exId, scoped: true })}
+          />
         )}
 
         {tab === 'settings' && (
@@ -269,6 +344,37 @@ export default function App() {
       {modal && (
         <div className="backdrop" onClick={() => setModal(null)}>
           <div className={'modal' + (modal.type === 'exDetail' ? ' tall' : '')} onClick={(e) => e.stopPropagation()}>
+            {modal.type === 'logs' && (
+              <>
+                <h2>Your logs</h2>
+                {state.logs.map((l) => {
+                  const sum = logSummary(state.workouts, l.id)
+                  return (
+                    <div key={l.id} className={'log-row' + (l.id === currentLog.id ? ' on' : '')}>
+                      <button className="log-pick" onClick={() => switchLog(l.id)}>
+                        <span className="log-title">{l.id === currentLog.id && <span className="tick">✓ </span>}{l.name}</span>
+                        <span className="muted small">
+                          {sum.count ? `${sum.count} workout${sum.count === 1 ? '' : 's'} · ${fmtDate(sum.first)} – ${fmtDate(sum.last)}` : 'No workouts yet'}
+                        </span>
+                      </button>
+                      <button className="btn sm" onClick={() => renameLog(l)}>Rename</button>
+                      <button className="btn sm danger" onClick={() => deleteLog(l)} aria-label={`Delete ${l.name}`}>Delete</button>
+                    </div>
+                  )
+                })}
+                <button className="btn ghost wide" onClick={newLog}>+ New log</button>
+              </>
+            )}
+
+            {modal.type === 'moveLog' && (
+              <>
+                <h2>Move to log</h2>
+                {state.logs.filter((l) => l.id !== state.workouts.find((w) => w.id === modal.workoutId)?.logId).map((l) => (
+                  <button key={l.id} className="row-btn" onClick={() => moveWorkout(modal.workoutId, l.id)}>{l.name}</button>
+                ))}
+              </>
+            )}
+
             {modal.type === 'tplEdit' && (
               <TemplateEditor
                 template={modal.template} exercises={state.exercises} recentOrder={recentOrder} exName={exName}
@@ -312,6 +418,9 @@ export default function App() {
                     <button className="row-btn" onClick={() => { setEditingId(w.id); setModal(null) }}>Edit</button>
                   )}
                   <button className="row-btn" disabled={!w.items.length} onClick={() => saveAsTemplate(w)}>Save as a saved workout</button>
+                  {state.logs.length > 1 && (
+                    <button className="row-btn" onClick={() => setModal({ type: 'moveLog', workoutId: w.id })}>Move to another log</button>
+                  )}
                   <button className="row-btn danger" onClick={() => deleteWorkout(w.id)}>
                     {modal.isActive ? 'Discard workout' : 'Delete workout'}
                   </button>
@@ -339,7 +448,7 @@ export default function App() {
             })()}
 
             {modal.type === 'exDetail' && (
-              <ExerciseDetail state={state} exId={modal.exId} name={exName(modal.exId)} />
+              <ExerciseDetail state={modal.scoped ? scopedState : state} exId={modal.exId} name={exName(modal.exId)} />
             )}
           </div>
         </div>
