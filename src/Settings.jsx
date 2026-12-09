@@ -40,6 +40,10 @@ export default function Settings({ state, setState, showToast }) {
   }
   const clearAll = async () => {
     if (!(await ask('Deletes every Log, workout, saved workout and custom exercise.', { title: 'Erase all data?', ok: 'Erase', danger: true }))) return
+    const n = state.workouts.length
+    if (!(await ask(
+      `${n} workout${n === 1 ? '' : 's'} across ${state.logs.length} Log${state.logs.length === 1 ? '' : 's'} and ${state.templates.length} saved workout${state.templates.length === 1 ? '' : 's'} will be permanently deleted. This can’t be undone unless you’ve exported a backup.`,
+      { title: 'Are you sure?', ok: 'Yes, erase everything', danger: true }))) return
     setState(emptyState())
     showToast('All data erased')
   }
