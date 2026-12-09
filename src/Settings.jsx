@@ -1,6 +1,7 @@
 import { useRef } from 'react'
 import { toCSV, uid, validateBackup } from './logic.js'
-import { shareTextFile } from './platform.js'
+import { canShareFiles, shareTextFile } from './platform.js'
+import { ask, notify, promptText, showText } from './dialog.jsx'
 
 export default function Settings({ state, setState, showToast }) {
   const fileRef = useRef()
@@ -8,49 +9,49 @@ export default function Settings({ state, setState, showToast }) {
   const exName = (id) => state.exercises.find((e) => e.id === id)?.name ?? '?'
   const stamp = () => new Date().toISOString().slice(0, 10)
 
-  const exportJSON = async () => {
+  const doExport = async (filename, text, mime, hint) => {
+    if (!canShareFiles()) return showText(filename, text, hint)
     try {
-      await shareTextFile(`liftlog-backup-${stamp()}.json`, JSON.stringify(state, null, 1), 'application/json')
-    } catch (e) { if (!String(e).includes('cancel')) alert('Export failed: ' + e.message) }
+      await shareTextFile(filename, text, mime)
+    } catch (e) { if (!String(e).toLowerCase().includes('cancel')) notify(e.message, { title: 'Export failed' }) }
   }
-  const exportCSV = async () => {
-    try {
-      await shareTextFile(`liftlog-${stamp()}.csv`, toCSV(state), 'text/csv')
-    } catch (e) { if (!String(e).includes('cancel')) alert('Export failed: ' + e.message) }
-  }
+  const exportJSON = () => doExport(`liftlog-backup-${stamp()}.json`, JSON.stringify(state), 'application/json',
+    'Copy this and save it somewhere safe, e.g. a note or a .json file.')
+  const exportCSV = () => doExport(`liftlog-${stamp()}.csv`, toCSV(state), 'text/csv',
+    'Copy this and paste it into cell A1 of an Excel sheet (use Data → Text to Columns if it lands in one column).')
   const importJSON = async (file) => {
     if (!file) return
     try {
       const next = validateBackup(JSON.parse(await file.text()))
-      if (!confirm(`Replace all current data with this backup (${next.workouts.length} workouts)?`)) return
+      if (!(await ask(`This replaces everything currently in the app with the backup (${next.workouts.length} workouts).`, { title: 'Restore backup?', ok: 'Replace', danger: true }))) return
       setState(next)
       showToast('Backup restored')
     } catch (e) {
-      alert('Couldn’t import: ' + e.message)
+      notify(e.message, { title: 'Couldn’t import' })
     } finally {
       fileRef.current.value = ''
     }
   }
 
-  const renameTemplate = (t) => {
-    const name = prompt('Rename template', t.name)
+  const renameTemplate = async (t) => {
+    const name = await promptText('Rename template', t.name)
     if (name?.trim()) setState((s) => ({ ...s, templates: s.templates.map((x) => (x.id === t.id ? { ...x, name: name.trim() } : x)) }))
   }
-  const deleteTemplate = (t) => {
-    if (confirm(`Delete template “${t.name}”?`)) setState((s) => ({ ...s, templates: s.templates.filter((x) => x.id !== t.id) }))
+  const deleteTemplate = async (t) => {
+    if (await ask('Your logged workouts aren’t affected.', { title: `Delete “${t.name}”?`, ok: 'Delete', danger: true })) setState((s) => ({ ...s, templates: s.templates.filter((x) => x.id !== t.id) }))
   }
-  const addExercise = () => {
-    const name = prompt('New exercise name')
+  const addExercise = async () => {
+    const name = await promptText('New exercise', '', { ok: 'Add', placeholder: 'e.g. Cable Fly' })
     if (!name?.trim()) return
-    if (state.exercises.some((e) => e.name.toLowerCase() === name.trim().toLowerCase())) return alert('That exercise already exists.')
+    if (state.exercises.some((e) => e.name.toLowerCase() === name.trim().toLowerCase())) return notify('That exercise already exists.')
     setState((s) => ({ ...s, exercises: [...s.exercises, { id: uid(), name: name.trim() }] }))
   }
-  const renameExercise = (e) => {
-    const name = prompt('Rename exercise', e.name)
+  const renameExercise = async (e) => {
+    const name = await promptText('Rename exercise', e.name)
     if (name?.trim()) setState((s) => ({ ...s, exercises: s.exercises.map((x) => (x.id === e.id ? { ...x, name: name.trim() } : x)) }))
   }
-  const deleteExercise = (e) => {
-    if (!confirm(`Delete “${e.name}”?`)) return
+  const deleteExercise = async (e) => {
+    if (!(await ask('It will also be removed from any templates.', { title: `Delete “${e.name}”?`, ok: 'Delete', danger: true }))) return
     setState((s) => ({
       ...s,
       exercises: s.exercises.filter((x) => x.id !== e.id),

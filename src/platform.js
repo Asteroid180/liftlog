@@ -25,6 +25,8 @@ export async function tap() {
   try { await Haptics.impact({ style: ImpactStyle.Light }) } catch { /* ignore */ }
 }
 
+export const canShareFiles = () => Capacitor.isNativePlatform()
+
 /** Save a text file and open the Android share sheet (Drive, email, Files…). */
 export async function shareTextFile(filename, text, mime) {
   if (Capacitor.isNativePlatform()) {

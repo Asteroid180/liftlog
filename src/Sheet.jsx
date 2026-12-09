@@ -168,9 +168,11 @@ export default function Sheet({ workout, workouts, exName, editable, isActive, u
         <button className="btn ghost wide" onClick={actions.addExercise}>+ Add exercise</button>
       ) : (
         <footer className="sheet-foot">
-          {workout.items.filter((it) => it.sets.some(isValidSet)).length} exercises · {validSets} sets · {Math.round(volume).toLocaleString('en-GB')} kg volume
+          {plural(workout.items.filter((it) => it.sets.some(isValidSet)).length, 'exercise')} · {plural(validSets, 'set')} · {Math.round(volume).toLocaleString('en-GB')} kg volume
         </footer>
       )}
     </section>
   )
 }
+
+const plural = (n, word) => `${n} ${word}${n === 1 ? '' : 's'}`

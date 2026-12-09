@@ -4,6 +4,7 @@ import Progress, { ExerciseDetail } from './Progress.jsx'
 import Settings from './Settings.jsx'
 import { byDateDesc, cleanWorkout, lastSessionSets, nowISO, uid } from './logic.js'
 import { loadState, onBack, saveState, tap } from './platform.js'
+import { DialogHost, ask, closeDialog, promptText } from './dialog.jsx'
 
 export default function App() {
   const [state, setState] = useState(loadState)
@@ -18,6 +19,7 @@ export default function App() {
   const backRef = useRef(() => false)
   useEffect(() => {
     backRef.current = () => {
+      if (closeDialog()) return true
       if (modal) { setModal(null); return true }
       if (editingId) { setEditingId(null); return true }
       if (tab !== 'log') { setTab('log'); return true }
@@ -61,11 +63,11 @@ export default function App() {
     tap()
   }
 
-  const finishWorkout = (id) => {
+  const finishWorkout = async (id) => {
     const w = state.workouts.find((x) => x.id === id)
     const cleaned = cleanWorkout(w)
     if (!cleaned.items.length) {
-      if (confirm('No completed sets. Discard this workout?'))
+      if (await ask('None of the sets have both kg and reps filled in.', { title: 'Discard this workout?', ok: 'Discard', danger: true }))
         setState((s) => ({ ...s, workouts: s.workouts.filter((x) => x.id !== id) }))
       return
     }
@@ -79,15 +81,17 @@ export default function App() {
     setEditingId(null)
   }
 
-  const deleteWorkout = (id) => {
-    if (!confirm('Delete this workout? This can’t be undone.')) return
+  const deleteWorkout = async (id) => {
+    setModal(null)
+    if (!(await ask('This can’t be undone.', { title: 'Delete this workout?', ok: 'Delete', danger: true }))) return
     setState((s) => ({ ...s, workouts: s.workouts.filter((x) => x.id !== id) }))
     if (editingId === id) setEditingId(null)
     setModal(null)
   }
 
-  const saveAsTemplate = (w) => {
-    const name = prompt('Template name', w.title || 'My workout')
+  const saveAsTemplate = async (w) => {
+    setModal(null)
+    const name = await promptText('Template name', w.title || 'My workout')
     if (!name) return
     const exIds = [...new Set(w.items.map((it) => it.exId))]
     setState((s) => ({ ...s, templates: [...s.templates, { id: uid(), name: name.trim(), exIds }] }))
@@ -201,6 +205,7 @@ export default function App() {
       </nav>
 
       {toast && <div className="toast">{toast}</div>}
+      <DialogHost />
 
       {modal && (
         <div className="backdrop" onClick={() => setModal(null)}>
