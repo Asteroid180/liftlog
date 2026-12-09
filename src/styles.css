@@ -221,3 +221,23 @@ h3 { font-size: 13px; text-transform: uppercase; letter-spacing: .08em; color: v
 .dot.on { fill: var(--accent); }
 .cursor { stroke: var(--muted); stroke-dasharray: 3 3; }
 .chart-readout { font-size: 13px; min-height: 20px; margin: 4px 2px 0; }
+
+/* Date picker */
+.date-btn { background: none; border: none; padding: 2px 0; text-align: left; }
+.date-btn:active { color: var(--accent); }
+.cal-head { display: flex; align-items: center; justify-content: space-between; margin-bottom: 8px; }
+.cal-head .btn.icon { font-size: 24px; min-width: 44px; min-height: 40px; color: var(--text); }
+.cal-grid { display: grid; grid-template-columns: repeat(7, minmax(0, 1fr)); gap: 4px; }
+.cal-dow { text-align: center; font-size: 11px; color: var(--muted); font-weight: 600; padding-bottom: 4px; }
+.cal-day {
+  position: relative; aspect-ratio: 1; max-height: 48px; border: none; border-radius: 10px;
+  background: var(--panel-2); font-weight: 600; font-size: 15px;
+}
+.cal-day.today { box-shadow: inset 0 0 0 1.5px var(--muted); }
+.cal-day.sel { background: var(--accent); color: var(--accent-ink); box-shadow: none; }
+.cal-day.marked::after {
+  content: ''; position: absolute; left: 50%; bottom: 5px; width: 4px; height: 4px;
+  margin-left: -2px; border-radius: 50%; background: var(--accent);
+}
+.cal-day.sel.marked::after { background: var(--accent-ink); }
+.cal-day:disabled { background: transparent; opacity: .25; }

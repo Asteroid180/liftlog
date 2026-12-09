@@ -52,7 +52,11 @@ export default function Sheet({ workout, workouts, exName, editable, isActive, u
     <section className={'sheet' + (editable ? ' editing' : '') + (isActive ? ' active' : '')}>
       <header className="sheet-head">
         <div className="sheet-title">
-          <span className="sheet-date">{fmtDate(workout.date)}</span>
+          {editable ? (
+            <button className="sheet-date date-btn" onClick={actions.pickDate}>{fmtDate(workout.date)} <span className="caret">▾</span></button>
+          ) : (
+            <span className="sheet-date">{fmtDate(workout.date)}</span>
+          )}
           {editable ? (
             <input
               className="title-input"

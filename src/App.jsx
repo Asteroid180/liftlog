@@ -2,6 +2,7 @@ import { useEffect, useMemo, useRef, useState } from 'react'
 import Sheet from './Sheet.jsx'
 import Progress, { ExerciseDetail } from './Progress.jsx'
 import Settings from './Settings.jsx'
+import Calendar from './Calendar.jsx'
 import { byDateDesc, cleanWorkout, lastSessionSets, nowISO, uid } from './logic.js'
 import { loadState, onBack, saveState, tap } from './platform.js'
 import { DialogHost, ask, closeDialog, promptText } from './dialog.jsx'
@@ -138,6 +139,7 @@ export default function App() {
     menu: () => setModal({ type: 'sheetMenu', workoutId: w.id, isActive }),
     exMenu: (itemId) => setModal({ type: 'exMenu', workoutId: w.id, itemId }),
     addExercise: () => setModal({ type: 'picker', workoutId: w.id }),
+    pickDate: () => setModal({ type: 'date', workoutId: w.id }),
   })
 
   // Recently-used exercises float to the top of the picker
@@ -262,6 +264,25 @@ export default function App() {
                   <button className="row-btn danger" onClick={() => deleteWorkout(w.id)}>
                     {modal.isActive ? 'Discard workout' : 'Delete workout'}
                   </button>
+                </>
+              )
+            })()}
+
+            {modal.type === 'date' && (() => {
+              const w = state.workouts.find((x) => x.id === modal.workoutId)
+              if (!w) return null
+              const marked = new Set(state.workouts.filter((x) => x.id !== w.id).map((x) => x.date.slice(0, 10)))
+              return (
+                <>
+                  <h2>Workout date</h2>
+                  <Calendar
+                    value={w.date} marked={marked}
+                    onPick={(day) => {
+                      // keep the original time of day so same-day workouts stay in order
+                      updateWorkout(w.id)((x) => ({ ...x, date: day + x.date.slice(10) }))
+                      setModal(null)
+                    }}
+                  />
                 </>
               )
             })()}
